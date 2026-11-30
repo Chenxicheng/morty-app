@@ -1,0 +1,23 @@
+appId: app.morty.desktop
+productName: Morty
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  identity: null
+  notarize: false
+win:
+  executableName: Morty
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  artifactName: ${name}-${version}-${arch}-setup.${ext}
+dmg:
+  artifactName: ${name}-${version}-${arch}.${ext}

@@ -1,0 +1,233 @@
+/* 加载项目主题，并限定共享页面框架的尺寸。 */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --spacing-app-inset: 0.375rem;
+  --spacing-sidebar-header: 3.5rem;
+  --spacing-app-header: calc(var(--spacing-sidebar-header) - var(--spacing-app-inset) - 1px);
+  --spacing-sidebar-footer: 3.75rem;
+  --radius-panel: 0.75rem;
+  --font-heading: var(--font-sans);
+  --font-sans: 'Geist Variable', system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-emphasis: var(--emphasis);
+  --color-control-checked: var(--control-checked);
+  --color-control-checked-foreground: var(--control-checked-foreground);
+  --color-link: var(--link);
+  --color-selection: var(--selection);
+  --color-selection-foreground: var(--selection-foreground);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-info: var(--info);
+  --color-info-muted: var(--info-muted);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-workspace: var(--workspace);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-invert-foreground: var(--invert-foreground);
+  --color-invert: var(--invert);
+  --color-focus: var(--focus);
+  --color-focus-foreground: var(--focus-foreground);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info-foreground: var(--info-foreground);
+  --color-success-foreground: var(--success-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
+}
+
+/* Kimi 表面与透明灰阶；链接、状态文字和控件边界采用可读色阶。 */
+:root {
+  color-scheme: light;
+  --sidebar-width: 15rem;
+  --sidebar-width-icon: 3rem;
+  --background: #ffffff;
+  --workspace: #fafafa;
+  --foreground: #000000e6;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #191919;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;
+  --secondary-foreground: var(--foreground);
+  --muted: #f5f5f5;
+  --muted-foreground: #00000099;
+  --accent: #00000008;
+  --accent-foreground: var(--foreground);
+  --emphasis: #1783ff;
+  --control-checked: #167cf2;
+  --control-checked-foreground: #ffffff;
+  --link: #0066cc;
+  --selection: #1783ff33;
+  --selection-foreground: var(--foreground);
+  --success: #137333;
+  --success-muted: #16c4561a;
+  --warning: #854d0e;
+  --warning-muted: #ffc80033;
+  --info: var(--link);
+  --info-muted: #1783ff1a;
+  --destructive: #b42332;
+  --destructive-muted: #ff38491a;
+  --border: #0000000d;
+  --input: #888888;
+  --ring: #0066cc;
+  --chart-1: #1783ff;
+  --chart-2: #985ffb;
+  --chart-3: #ff9500;
+  --chart-4: #16c456;
+  --chart-5: #ff3849;
+  --radius: 0.625rem;
+  --sidebar: #fbfaf9;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #00000008;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: #0000000d;
+  --sidebar-ring: var(--ring);
+  --destructive-foreground: var(--destructive);
+  --success-foreground: var(--success);
+  --info-foreground: var(--info);
+  --warning-foreground: var(--warning);
+  --invert: var(--primary);
+  --focus: var(--info);
+  --focus-foreground: var(--info);
+  --invert-foreground: var(--primary-foreground);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #121212;
+  --workspace: #121212;
+  --foreground: #ffffffd6;
+  --card: #1f1f1f;
+  --card-foreground: var(--foreground);
+  --popover: #292929;
+  --popover-foreground: var(--foreground);
+  --primary: #dadada;
+  --primary-foreground: #121212;
+  --secondary: #1f1f1f;
+  --secondary-foreground: var(--foreground);
+  --muted: #1f1f1f;
+  --muted-foreground: #ffffff8f;
+  --accent: #ffffff0d;
+  --accent-foreground: var(--foreground);
+  --emphasis: #1a88ff;
+  --control-checked: #3194ff;
+  --control-checked-foreground: #ffffff;
+  --link: #69b1ff;
+  --selection: #1a88ff33;
+  --selection-foreground: var(--foreground);
+  --success: #66d890;
+  --success-muted: #16c4561a;
+  --warning: #ffd230;
+  --warning-muted: #ffd23033;
+  --info: var(--link);
+  --info-muted: #1a88ff1a;
+  --destructive: #ff8590;
+  --destructive-muted: #ff47561a;
+  --border: #ffffff1a;
+  --input: #888888;
+  --ring: #69b1ff;
+  --chart-1: #1a88ff;
+  --chart-2: #a16bff;
+  --chart-3: #ff9f0a;
+  --chart-4: #16c456;
+  --chart-5: #ff4756;
+  --sidebar: #181817;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #ffffff0d;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: #ffffff1a;
+  --sidebar-ring: var(--ring);
+  --destructive-foreground: var(--destructive);
+  --success-foreground: var(--success);
+  --info-foreground: var(--info);
+  --warning-foreground: var(--warning);
+  --invert: var(--primary);
+  --focus: var(--info);
+  --focus-foreground: var(--info);
+  --invert-foreground: var(--primary-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    @apply bg-selection text-selection-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  :is(button, [role='button']):not(:disabled, [aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
+.app-shell [data-slot='sidebar-menu'] {
+  @apply gap-px;
+}
+
+.app-shell [data-sidebar='menu-button'] {
+  @apply h-9 gap-1.5 rounded-lg px-2 text-sm leading-5;
+}
+
+.app-shell [data-sidebar='menu-button'] svg {
+  @apply size-4.5;
+}
+
+.app-shell [data-slot='sidebar-footer'] [data-sidebar='menu-button'] {
+  @apply h-11;
+}
+
+.app-shell [data-collapsible='icon'] [data-sidebar='menu-button'] svg {
+  @apply size-4;
+}

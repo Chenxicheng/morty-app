@@ -1,0 +1,3 @@
+allowBuilds:
+  # NSIS packaging does not use electron-winstaller's Squirrel build script.
+  electron-winstaller: false
