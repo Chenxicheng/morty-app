@@ -124,6 +124,7 @@
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #00000008;
+  --sidebar-active: #0000000d;
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: #0000000d;
   --sidebar-ring: var(--ring);
@@ -181,6 +182,7 @@
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #ffffff0d;
+  --sidebar-active: #ffffff1a;
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: #ffffff1a;
   --sidebar-ring: var(--ring);
@@ -210,6 +212,18 @@
   :is(button, [role='button']):not(:disabled, [aria-disabled='true']) {
     cursor: pointer;
   }
+}
+
+.window-titlebar {
+  app-region: drag;
+  margin-top: env(titlebar-area-y, 0px);
+  margin-left: env(titlebar-area-x, 0px);
+  width: env(titlebar-area-width, 100%);
+  min-height: env(titlebar-area-height, 2.875rem);
+}
+
+[data-slot='sidebar-menu-button'][data-active] {
+  --sidebar-accent: var(--sidebar-active);
 }
 
 .app-shell [data-slot='sidebar-menu'] {

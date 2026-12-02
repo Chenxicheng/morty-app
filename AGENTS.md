@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-当前仅搭建 Electron 框架：窗口、React 入口、样式基础、质量检查和打包配置。业务实现需另行授权；业务规划与实现前读取 [MVP 交接](docs/mvp-handoff.md)。
+当前仅搭建 Electron 框架：窗口、桌面布局、样式基础、质量检查和打包配置。业务实现需另行授权；业务规划与实现前读取 [MVP 交接](docs/mvp-handoff.md)。
 
 ## 任务执行
 
@@ -15,7 +15,7 @@
 | 新功能规划、源码新增或移动、目录审查                      | [功能与源码目录](docs/rules/project-structure.md)                 |
 | 代码实现、注释编写与审查                                  | [Code Style](docs/rules/code-style.md)                            |
 | 安装依赖、开发、验证、构建或打包                          | [项目命令](docs/rules/commands.md)                                |
-| UI 设计、开发或审查；主题与设计令牌修改                   | [设计规范](DESIGN.md)、[UI 组件选用](docs/rules/ui-components.md) |
+| UI 设计、开发或审查；交互控件选用；主题与设计令牌修改     | [设计规范](DESIGN.md)、[UI 组件选用](docs/rules/ui-components.md) |
 | 选用、新增、修改、移动或删除 business／global 组件        | [组件索引](docs/rules/components/index.md)                        |
 | React 组件、状态或 Hooks                                  | [React](docs/rules/react.md)                                      |
 | 主进程、preload、IPC、窗口生命周期或文件监听              | [Electron](docs/rules/electron.md)                                |
