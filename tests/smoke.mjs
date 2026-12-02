@@ -50,8 +50,7 @@ app.on('browser-window-created', (_, window) => {
         const title = heading.querySelector('[data-slot="breadcrumb-page"]')
         const appIcon = header.querySelector('img')
         if (appIcon) await appIcon.decode()
-        const overview = nav.querySelector('button[aria-label="概览"]')
-        const sessions = nav.querySelector('button[aria-label="会话"]')
+        const [overview, sessions] = nav.querySelectorAll('[data-sidebar="menu-button"]')
         const initialHeading = heading.textContent.trim()
         const initialCurrent = sessions.getAttribute('aria-current')
         const initialWidth = nav.getBoundingClientRect().width
@@ -73,6 +72,8 @@ app.on('browser-window-created', (_, window) => {
         const headerBounds = header.getBoundingClientRect()
         const workspace = main.getBoundingClientRect()
         const workspaceStyle = getComputedStyle(main)
+        const rail = nav.getBoundingClientRect()
+        const menuButton = overview.getBoundingClientRect()
         const visibleHeaderCenter = (headerBounds.top + workspace.top) / 2
         return {
           initialHeading,
@@ -80,7 +81,10 @@ app.on('browser-window-created', (_, window) => {
           initialWidth,
           brand: Boolean(nav.querySelector('[aria-label="Morty"]')),
           railBorder: getComputedStyle(nav).borderRightWidth,
-          menuHeight: overview.getBoundingClientRect().height,
+          labels: [overview, sessions].map((button) => button.textContent.trim()),
+          menuHeight: menuButton.height,
+          menuInsets: [menuButton.left - rail.left, rail.right - menuButton.right],
+          menuGap: sessions.getBoundingClientRect().top - menuButton.bottom,
           iconWidth: overview.querySelector('svg').getBoundingClientRect().width,
           topBar: headerBounds.bottom <= nav.getBoundingClientRect().top,
           topBarHeight: Math.abs(headerBounds.height - 46) <= 1,
@@ -117,7 +121,10 @@ app.on('browser-window-created', (_, window) => {
         initialWidth: 48,
         brand: false,
         railBorder: '0px',
+        labels: ['概览', '会话'],
         menuHeight: 32,
+        menuInsets: [8, 8],
+        menuGap: 4,
         iconWidth: 16,
         topBar: true,
         topBarHeight: true,
@@ -154,8 +161,10 @@ app.on('browser-window-created', (_, window) => {
         const titlebar = document.querySelector('.window-titlebar').getBoundingClientRect()
         const heading = document.querySelector('h1').getBoundingClientRect()
         const safeArea = navigator.windowControlsOverlay.getTitlebarAreaRect()
+        const icon = document.querySelector('[data-sidebar="menu-button"] svg').getBoundingClientRect()
         return {
           railWidth: document.querySelector('[data-slot="sidebar"]').getBoundingClientRect().width,
+          iconCentered: icon.left === 16 && icon.width === 16,
           workspaceVisible: document.querySelector('main').clientWidth > 0,
           titlebarFits: titlebar.height === Math.max(safeArea.height, heading.height),
           overflow: document.documentElement.scrollWidth > innerWidth
@@ -164,6 +173,7 @@ app.on('browser-window-created', (_, window) => {
       window.webContents.setZoomFactor(1)
       assert.deepEqual(zoomedLayout, {
         railWidth: 48,
+        iconCentered: true,
         workspaceVisible: true,
         titlebarFits: true,
         overflow: false

@@ -54,13 +54,12 @@ function App(): React.JSX.Element {
           >
             <SidebarContent>
               <SidebarGroup>
-                <SidebarGroupContent>
-                  <SidebarMenu>
+                <SidebarGroupContent className="px-0">
+                  <SidebarMenu className="gap-1">
                     {sections.map(({ title, icon: Icon }) => (
                       <SidebarMenuItem key={title}>
                         <SidebarMenuButton
                           aria-current={activeSection === title ? 'page' : undefined}
-                          aria-label={title}
                           isActive={activeSection === title}
                           onClick={() => setActiveSection(title)}
                           tooltip={{
@@ -68,8 +67,10 @@ function App(): React.JSX.Element {
                             hidden: false,
                             className: 'motion-reduce:animate-none'
                           }}
+                          className="px-2"
                         >
                           <Icon aria-hidden="true" />
+                          <span className="sr-only">{title}</span>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     ))}
