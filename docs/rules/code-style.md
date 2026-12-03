@@ -12,7 +12,7 @@
 
 ## 模块导入
 
-- renderer 内跨目录源码引用使用 `@/`，同目录可用相对路径；主进程和 preload 使用各自 TypeScript 配置支持的路径。沿用现有省略源码扩展名的导入；Node.js 内置模块使用 `node:` 前缀。
+- `src/renderer/src/` 内跨目录源码引用使用 `@/`，同目录可用相对路径；引用该目录外的功能代码使用构建和 TypeScript 配置支持的路径。主进程和 preload 使用各自 TypeScript 配置支持的路径。沿用现有省略源码扩展名的导入；Node.js 内置模块使用 `node:` 前缀。
 - 直接导入目标模块，不为聚合导出新增 barrel 文件；第三方包使用其公开且带类型的入口，不引用内部构建路径。
 - renderer 的 `@/` 指向 `src/renderer/src/`；根 `tsconfig.json`、`tsconfig.web.json`、`electron.vite.config.ts` 与 `components.json` 的路径映射保持一致。路径别名不跨越进程边界。
 
