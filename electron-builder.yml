@@ -1,5 +1,6 @@
 appId: app.morty.desktop
 productName: Morty
+icon: build/air-pro-a-monochrome.png
 directories:
   buildResources: build
   output: dist

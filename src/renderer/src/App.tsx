@@ -1,5 +1,5 @@
 import { LayoutGridIcon, MessagesSquareIcon } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -18,7 +18,9 @@ import {
   SidebarProvider
 } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import appIcon from '../../../build/icon.svg'
+import { OverviewSkeleton } from '../../features/token-overview/renderer/overview-skeleton'
+
+const OverviewPage = lazy(() => import('../../features/token-overview/renderer/overview-page'))
 
 const sections = [
   { title: '概览', icon: LayoutGridIcon },
@@ -28,11 +30,19 @@ const sections = [
 function App(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<(typeof sections)[number]['title']>('会话')
 
+  const [visitedOverview, setVisitedOverview] = useState(false)
+
   return (
     <TooltipProvider>
       <SidebarProvider className="h-svh flex-col bg-sidebar" enableKeyboardShortcut={false}>
         <header className="window-titlebar flex shrink-0 items-center gap-2 px-4 select-none">
-          <img src={appIcon} alt="" className="size-4 shrink-0" />
+          <span
+            aria-hidden="true"
+            data-slot="app-mark"
+            className="inline-flex size-4 shrink-0 items-center justify-center text-lg leading-none font-black text-foreground"
+          >
+            A
+          </span>
           <Breadcrumb aria-label="当前位置">
             <BreadcrumbList>
               <BreadcrumbItem>
@@ -61,7 +71,10 @@ function App(): React.JSX.Element {
                         <SidebarMenuButton
                           aria-current={activeSection === title ? 'page' : undefined}
                           isActive={activeSection === title}
-                          onClick={() => setActiveSection(title)}
+                          onClick={() => {
+                            if (title === '概览') setVisitedOverview(true)
+                            setActiveSection(title)
+                          }}
                           tooltip={{
                             children: title,
                             hidden: false,
@@ -81,8 +94,20 @@ function App(): React.JSX.Element {
           </Sidebar>
           <SidebarInset
             aria-labelledby="workspace-title"
-            className="min-w-0 overflow-auto rounded-tl-panel border"
-          />
+            className={
+              activeSection === '概览'
+                ? 'min-w-0 overflow-auto rounded-tl-panel border bg-workspace @container/overview'
+                : 'min-w-0 overflow-auto rounded-tl-panel border'
+            }
+          >
+            {visitedOverview && (
+              <div hidden={activeSection !== '概览'} className="h-full overflow-auto">
+                <Suspense fallback={<OverviewSkeleton toolbar />}>
+                  <OverviewPage visible={activeSection === '概览'} />
+                </Suspense>
+              </div>
+            )}
+          </SidebarInset>
         </div>
       </SidebarProvider>
     </TooltipProvider>

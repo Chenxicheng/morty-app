@@ -2,6 +2,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@source '../../../features';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -80,7 +81,7 @@
   --sidebar-width: 15rem;
   --sidebar-width-icon: 3rem;
   --background: #ffffff;
-  --workspace: #fafafa;
+  --workspace: var(--muted);
   --foreground: #000000e6;
   --card: #ffffff;
   --card-foreground: var(--foreground);
@@ -116,6 +117,18 @@
   --chart-3: #ff9500;
   --chart-4: #16c456;
   --chart-5: #ff3849;
+  --ac-grid: #e6ecf1;
+  --ac-input-fill: #afdac4;
+  --ac-input-edge: #2d9e63;
+  --ac-output-fill: var(--ac-input-edge);
+  --ac-cache: #745cb5;
+  --ac-metric-input: #3a7e62;
+  --ac-metric-output: var(--ac-metric-input);
+  --ac-metric-cache: #675b9c;
+  --ac-metric-replies: #495c75;
+  --ac-display-cache: #8371c2;
+  --ac-display-reasoning: #4981c4;
+  --ac-display-replies: #6a809d;
   --radius: 0.625rem;
   --sidebar: #fbfaf9;
   --sidebar-foreground: var(--foreground);
@@ -175,6 +188,16 @@
   --chart-3: #ff9f0a;
   --chart-4: #16c456;
   --chart-5: #ff4756;
+  --ac-grid: #37404d;
+  --ac-input-fill: #3d6258;
+  --ac-input-edge: #6cc598;
+  --ac-cache: #cdc0f3;
+  --ac-metric-input: #94d2b7;
+  --ac-metric-cache: #beb2eb;
+  --ac-metric-replies: #bed0e7;
+  --ac-display-cache: #cdbef4;
+  --ac-display-reasoning: #a4caf5;
+  --ac-display-replies: #d1e1f2;
   --sidebar: #181817;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);

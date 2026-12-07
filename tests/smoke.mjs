@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { app } from 'electron'
+
+const profile = mkdtempSync(join(tmpdir(), 'morty-smoke-'))
+app.setPath('userData', profile)
+app.once('quit', () => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }))
 
 const timeout = setTimeout(() => {
   console.error('Electron smoke test timed out')
@@ -48,14 +55,21 @@ app.on('browser-window-created', (_, window) => {
         const header = document.querySelector('header')
         const heading = header.querySelector('h1')
         const title = heading.querySelector('[data-slot="breadcrumb-page"]')
-        const appIcon = header.querySelector('img')
-        if (appIcon) await appIcon.decode()
+        const appIcon = header.querySelector('[data-slot="app-mark"]')
         const [overview, sessions] = nav.querySelectorAll('[data-sidebar="menu-button"]')
         const initialHeading = heading.textContent.trim()
         const initialCurrent = sessions.getAttribute('aria-current')
         const initialWidth = nav.getBoundingClientRect().width
         overview.focus()
-        await new Promise(requestAnimationFrame)
+        await new Promise((resolve) => {
+          if (document.querySelector('[data-slot="tooltip-content"][data-open]')) return resolve()
+          const observer = new MutationObserver(() => {
+            if (!document.querySelector('[data-slot="tooltip-content"][data-open]')) return
+            observer.disconnect()
+            resolve()
+          })
+          observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+        })
         const focused = document.activeElement === overview
         const tooltip = document.querySelector('[data-slot="tooltip-content"][data-open]')?.textContent.trim()
         overview.click()
@@ -89,7 +103,8 @@ app.on('browser-window-created', (_, window) => {
           topBar: headerBounds.bottom <= nav.getBoundingClientRect().top,
           topBarHeight: Math.abs(headerBounds.height - 46) <= 1,
           topBarBorder: getComputedStyle(header).borderBottomWidth,
-          appIconLoaded: Boolean(appIcon?.naturalWidth),
+          appMark: appIcon?.textContent.trim(),
+          appMarkBackground: getComputedStyle(appIcon).backgroundColor,
           appIconAligned: Boolean(iconBounds && iconBounds.right <= headingBounds.left &&
             Math.abs((iconBounds.top + iconBounds.bottom) / 2 - headingCenter) <= 1),
           workspaceMeetsTopBar: Math.abs(workspace.top - headerBounds.bottom) <= 1,
@@ -129,7 +144,8 @@ app.on('browser-window-created', (_, window) => {
         topBar: true,
         topBarHeight: true,
         topBarBorder: '0px',
-        appIconLoaded: true,
+        appMark: 'A',
+        appMarkBackground: 'rgba(0, 0, 0, 0)',
         appIconAligned: true,
         workspaceMeetsTopBar: true,
         workspaceFillsRow: true,
@@ -183,15 +199,19 @@ app.on('browser-window-created', (_, window) => {
         const selected = document.querySelector('[data-slot="sidebar-menu-button"][data-active]')
         const light = getComputedStyle(document.body).backgroundColor
         const selectedLight = getComputedStyle(selected).backgroundColor
+        const appMark = document.querySelector('[data-slot="app-mark"]')
+        const appMarkLight = getComputedStyle(appMark).color
         document.documentElement.classList.add('dark')
         const dark = getComputedStyle(document.body).backgroundColor
         const selectedDark = getComputedStyle(selected).backgroundColor
+        const appMarkDark = getComputedStyle(appMark).color
         document.documentElement.classList.remove('dark')
         return {
           light,
           dark,
           selectedLight,
           selectedDark,
+          appMarkChangesWithTheme: appMarkLight !== appMarkDark,
           fontLoaded: fonts.length > 0 && fonts.every(font => font.status === 'loaded')
         }
       })()`)
@@ -200,6 +220,7 @@ app.on('browser-window-created', (_, window) => {
         dark: 'rgb(18, 18, 18)',
         selectedLight: 'rgba(0, 0, 0, 0.05)',
         selectedDark: 'rgba(255, 255, 255, 0.1)',
+        appMarkChangesWithTheme: true,
         fontLoaded: true
       })
       assert.deepEqual(errors, [])

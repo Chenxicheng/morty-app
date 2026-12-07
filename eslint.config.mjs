@@ -68,5 +68,15 @@ export default defineConfig(
     files: ['{src,tests}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,html}'],
     plugins: { project: { rules: { 'no-comment': noComment } } },
     rules: { 'project/no-comment': 'error' }
+  },
+  {
+    files: ['src/renderer/src/components/ui/reui/data-grid/*.tsx'],
+    rules: {
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
+      'react/prop-types': 'off',
+      'react-hooks/refs': 'off',
+      'react-refresh/only-export-components': 'off'
+    }
   }
 )
