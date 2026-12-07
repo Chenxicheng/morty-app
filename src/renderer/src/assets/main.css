@@ -1,4 +1,3 @@
-/* 加载项目主题，并限定共享页面框架的尺寸。 */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
@@ -76,7 +75,6 @@
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
-/* Kimi 表面与透明灰阶；链接、状态文字和控件边界采用可读色阶。 */
 :root {
   color-scheme: light;
   --sidebar-width: 15rem;

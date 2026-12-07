@@ -28,7 +28,6 @@ function createWindow(): void {
   window.once('ready-to-show', () => window.show())
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => {
-    // Vite reloads its entry page after re-optimizing dependencies.
     if (event.url !== devRendererUrl) event.preventDefault()
   })
 

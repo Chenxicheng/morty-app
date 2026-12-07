@@ -10,7 +10,7 @@ renderer 专用依赖放入 `devDependencies`，随应用构建打包。`depende
 
 - 代码改动按影响范围检查。完整验收先运行 `pnpm check`，再运行 `pnpm build`。Electron 冒烟测试需要桌面环境。
 - 修改开发配置后，另用 `pnpm dev` 验证开发窗口能启动。批量格式化后检查 diff，保留无关修改。
-- Lint 和格式化仅针对源码与测试代码。纯文档改动检查规则一致性、链接和 diff。
+- Lint 和格式化仅针对源码与测试代码。纯文档改动运行 `pnpm docs:check` 验证本地链接与标题锚点，再检查规则一致性和 diff。
 
 ## 打包与交付
 
