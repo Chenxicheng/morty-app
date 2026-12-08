@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'node:path'
 import appIcon from '../../build/air-pro-a-monochrome.png?asset'
+import windowsIcon from '../../build/air-pro-a-monochrome.ico?asset'
 
 import { pathToFileURL } from 'node:url'
 import {
@@ -21,7 +22,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 640,
     title: 'Morty',
-    icon: appIcon,
+    icon: process.platform === 'win32' ? windowsIcon : appIcon,
     titleBarStyle: 'hidden',
     titleBarOverlay: {
       height: 46,
@@ -55,7 +56,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  app.dock?.setIcon(appIcon)
+  if (!app.isPackaged) app.dock?.setIcon(appIcon)
   const refresh = createUsageStore(join(app.getPath('home'), '.aipro', 'sessions'))
   let lastDiagnostic = ''
   ipcMain.handle(

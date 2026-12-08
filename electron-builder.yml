@@ -1,6 +1,5 @@
 appId: app.morty.desktop
 productName: Morty
-icon: build/air-pro-a-monochrome.png
 directories:
   buildResources: build
   output: dist
@@ -8,12 +7,14 @@ files:
   - out/**/*
   - package.json
 mac:
+  icon: build/air-pro-a-monochrome.png
   target:
     - target: dmg
       arch: [arm64]
   identity: null
   notarize: false
 win:
+  icon: build/air-pro-a-monochrome.ico
   executableName: Morty
   target:
     - target: nsis
