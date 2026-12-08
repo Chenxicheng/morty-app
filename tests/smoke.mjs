@@ -45,7 +45,7 @@ app.on('browser-window-created', (_, window) => {
         ipc: typeof window.electron
       })`)
       assert.deepEqual(page, {
-        title: 'Morty',
+        title: 'morty',
         require: 'undefined',
         ipc: 'undefined'
       })
@@ -58,7 +58,7 @@ app.on('browser-window-created', (_, window) => {
         const appIcon = header.querySelector('[data-slot="app-mark"]')
         const [overview, sessions] = nav.querySelectorAll('[data-sidebar="menu-button"]')
         const initialHeading = heading.textContent.trim()
-        const initialCurrent = sessions.getAttribute('aria-current')
+        const initialCurrent = overview.getAttribute('aria-current')
         const initialWidth = nav.getBoundingClientRect().width
         overview.focus()
         await new Promise((resolve) => {
@@ -98,7 +98,7 @@ app.on('browser-window-created', (_, window) => {
           labels: [overview, sessions].map((button) => button.textContent.trim()),
           menuHeight: menuButton.height,
           menuInsets: [menuButton.left - rail.left, rail.right - menuButton.right],
-          menuGap: sessions.getBoundingClientRect().top - menuButton.bottom,
+          sessionsHidden: getComputedStyle(sessions.closest('[data-sidebar="menu-item"]')).display === 'none',
           iconWidth: overview.querySelector('svg').getBoundingClientRect().width,
           topBar: headerBounds.bottom <= nav.getBoundingClientRect().top,
           topBarHeight: Math.abs(headerBounds.height - 46) <= 1,
@@ -131,7 +131,7 @@ app.on('browser-window-created', (_, window) => {
         }
       })()`)
       assert.deepEqual(layout, {
-        initialHeading: '会话',
+        initialHeading: '概览',
         initialCurrent: 'page',
         initialWidth: 48,
         brand: false,
@@ -139,7 +139,7 @@ app.on('browser-window-created', (_, window) => {
         labels: ['概览', '会话'],
         menuHeight: 32,
         menuInsets: [8, 8],
-        menuGap: 4,
+        sessionsHidden: true,
         iconWidth: 16,
         topBar: true,
         topBarHeight: true,

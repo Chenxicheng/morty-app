@@ -28,9 +28,9 @@ const sections = [
 ] as const
 
 function App(): React.JSX.Element {
-  const [activeSection, setActiveSection] = useState<(typeof sections)[number]['title']>('会话')
+  const [activeSection, setActiveSection] = useState<(typeof sections)[number]['title']>('概览')
 
-  const [visitedOverview, setVisitedOverview] = useState(false)
+  const [visitedOverview, setVisitedOverview] = useState(true)
 
   return (
     <TooltipProvider>
@@ -67,7 +67,7 @@ function App(): React.JSX.Element {
                 <SidebarGroupContent className="px-0">
                   <SidebarMenu className="gap-1">
                     {sections.map(({ title, icon: Icon }) => (
-                      <SidebarMenuItem key={title}>
+                      <SidebarMenuItem key={title} hidden={title === '会话'}>
                         <SidebarMenuButton
                           aria-current={activeSection === title ? 'page' : undefined}
                           isActive={activeSection === title}

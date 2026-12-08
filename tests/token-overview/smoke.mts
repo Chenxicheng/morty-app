@@ -49,7 +49,6 @@ app.once('browser-window-created', (_, window) => {
     }
     let status = 0
     try {
-      await click('概览')
       await waitFor(total + "==='110K'")
       await waitFor('document.querySelectorAll("ul[aria-label=模型排名] li").length === 11')
       assert.equal(
@@ -198,9 +197,8 @@ app.once('browser-window-created', (_, window) => {
         first + ".querySelector('[data-slot=progress-indicator]').style.width"
       )
       assert.ok(Math.abs(parseFloat(String(shareWidth)) - 100 / 12) < 0.001)
-      await click('会话')
       await writeFile(log, 'broken')
-      await click('概览')
+      await read("document.querySelector('button[aria-label=立即刷新]').click()")
       await waitFor("!!document.querySelector('[role=alert]')")
       assert.equal(await read(total), '120K')
       assert.equal(

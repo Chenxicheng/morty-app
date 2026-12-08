@@ -21,7 +21,7 @@ function createWindow(): void {
     height: 760,
     minWidth: 1024,
     minHeight: 640,
-    title: 'Morty',
+    title: 'morty',
     icon: process.platform === 'win32' ? windowsIcon : appIcon,
     titleBarStyle: 'hidden',
     titleBarOverlay: {

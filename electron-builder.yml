@@ -1,5 +1,5 @@
 appId: app.morty.desktop
-productName: Morty
+productName: morty
 directories:
   buildResources: build
   output: dist
@@ -15,11 +15,11 @@ mac:
   notarize: false
 win:
   icon: build/air-pro-a-monochrome.ico
-  executableName: Morty
+  executableName: morty
   target:
     - target: nsis
       arch: [x64]
 nsis:
-  artifactName: ${name}-${version}-${arch}-setup.${ext}
+  artifactName: ${productName}-${version}-${arch}-setup.${ext}
 dmg:
-  artifactName: ${name}-${version}-${arch}.${ext}
+  artifactName: ${productName}-${version}-${arch}.${ext}
