@@ -8,8 +8,11 @@ export type Counts = {
   write: number
   reasoning: number
   replies: number
+  calls: number
+  failedCalls: number
 }
 export type UsageGroup = Counts & {
+  canEstimateUncached: boolean
   day: string
   hour: number
   model: string
@@ -21,7 +24,16 @@ export type UsageResult =
   { ok: true; snapshot?: Snapshot } | { ok: false; issue: 'missing' | 'invalid' | 'read' }
 export type RefreshUsage = (revision: number) => Promise<UsageResult>
 export function emptyCounts(): Counts {
-  return { input: 0, output: 0, read: 0, write: 0, reasoning: 0, replies: 0 }
+  return {
+    input: 0,
+    output: 0,
+    read: 0,
+    write: 0,
+    reasoning: 0,
+    replies: 0,
+    calls: 0,
+    failedCalls: 0
+  }
 }
 export function addCounts(to: Counts, from: Counts): void {
   to.input += from.input
@@ -29,5 +41,7 @@ export function addCounts(to: Counts, from: Counts): void {
   to.read += from.read
   to.write += from.write
   to.reasoning += from.reasoning
+  to.calls += from.calls
+  to.failedCalls += from.failedCalls
   to.replies += from.replies
 }

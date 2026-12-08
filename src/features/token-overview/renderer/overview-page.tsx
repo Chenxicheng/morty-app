@@ -3,7 +3,13 @@ import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { OverviewSkeleton, RankingSkeleton } from './overview-skeleton'
 import { RefreshButton } from './refresh-button'
 import { periods, type Period } from '../shared/usage'
@@ -16,35 +22,41 @@ const Ranking = lazy(() => import('./usage-ranking'))
 const Summary = memo(UsageSummary)
 const Trend = memo(UsageTrend)
 const intervals = [
-  [0, '关闭'],
-  [5, '5 秒'],
-  [10, '10 秒'],
-  [30, '30 秒'],
-  [60, '1 分钟'],
-  [300, '5 分钟'],
-  [900, '15 分钟'],
-  [1800, '30 分钟']
-] as const
+  { value: 0, label: '关闭' },
+  { value: 5, label: '5 秒' },
+  { value: 10, label: '10 秒' },
+  { value: 30, label: '30 秒' },
+  { value: 60, label: '1 分钟' },
+  { value: 300, label: '5 分钟' },
+  { value: 900, label: '15 分钟' },
+  { value: 1800, label: '30 分钟' }
+]
 
 export default function OverviewPage({ visible }: { visible: boolean }): React.JSX.Element {
   const [period, setPeriod] = useState<Period>(
     () => periods.find((p) => p === localStorage.getItem('overview.period')) ?? '近 30 天'
   )
   const [seconds, setSeconds] = useState<number>(
-    () => intervals.find(([s]) => String(s) === localStorage.getItem('overview.seconds'))?.[0] ?? 5
+    () =>
+      intervals.find((i) => String(i.value) === localStorage.getItem('overview.seconds'))?.value ??
+      5
   )
-  const [showCache, setShowCache] = useState(true)
-  const toggleCache = useCallback(() => setShowCache((v) => !v), [])
+  const [excludeCache, setExcludeCache] = useState(
+    () => localStorage.getItem('overview.excludeCache') === 'true'
+  )
+  const selectCacheMode = useCallback((exclude: boolean) => {
+    setExcludeCache(exclude)
+    localStorage.setItem('overview.excludeCache', String(exclude))
+  }, [])
   const { snapshot, error, checked, busy, refresh } = useUsage(seconds, visible)
   const today = localDay.format(checked)
   const report = useMemo(
-    () => snapshot && makeReport(snapshot.groups, today, period),
-    [snapshot, today, period]
+    () => snapshot && makeReport(snapshot.groups, today, period, excludeCache),
+    [snapshot, today, period, excludeCache]
   )
+  const isEmpty = report?.totals.replies === 0 && report.totals.calls === 0
   const hasEarlierUsage =
-    report?.totals.replies === 0 &&
-    period !== '全部' &&
-    snapshot?.groups.some((g) => g.day < report.start)
+    isEmpty && period !== '全部' && snapshot?.groups.some((g) => g.day < report.start)
   function selectPeriod(p: Period): void {
     setPeriod(p)
     localStorage.setItem('overview.period', p)
@@ -69,24 +81,29 @@ export default function OverviewPage({ visible }: { visible: boolean }): React.J
           <span className="text-xs tabular-nums text-muted-foreground">
             {report && report.start + ' — ' + today}
           </span>
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            自动刷新
-            <NativeSelect
-              size="sm"
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span id="refresh-interval-label">自动刷新</span>
+            <Select
+              items={intervals}
               value={seconds}
-              onChange={(e) => {
-                const s = Number(e.target.value)
+              onValueChange={(s) => {
+                if (s === null) return
                 setSeconds(s)
                 localStorage.setItem('overview.seconds', String(s))
               }}
             >
-              {intervals.map(([s, label]) => (
-                <NativeSelectOption key={s} value={s}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
+              <SelectTrigger size="sm" aria-labelledby="refresh-interval-label">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {intervals.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <RefreshButton busy={busy} checked={checked} error={error} refresh={refresh} />
         </div>
       </div>
@@ -105,14 +122,14 @@ export default function OverviewPage({ visible }: { visible: boolean }): React.J
       )}
       {!report && !error && <OverviewSkeleton />}
       {report &&
-        (report.totals.replies === 0 ? (
+        (isEmpty ? (
           <Card>
             <CardHeader>
               <CardTitle>{hasEarlierUsage ? period + '没有用量记录' : '还没有用量记录'}</CardTitle>
               <CardDescription>
                 {hasEarlierUsage
                   ? '其他时段有记录，可以查看全部用量。'
-                  : '在 Aipro 完成一次有用量的回复后，刷新即可查看。'}
+                  : '在 Aipro 完成一次模型调用后，刷新即可查看。'}
               </CardDescription>
             </CardHeader>
             {hasEarlierUsage && (
@@ -125,8 +142,10 @@ export default function OverviewPage({ visible }: { visible: boolean }): React.J
           </Card>
         ) : (
           <>
-            <Summary totals={report.totals} sessions={report.sessions} />
-            <Trend buckets={report.buckets} showCache={showCache} onToggle={toggleCache} />
+            <Summary report={report} onSelectCacheMode={selectCacheMode} />
+            {report.totals.replies > 0 && (
+              <Trend excludingCache={report.excludingCache} buckets={report.buckets} />
+            )}
             <Suspense fallback={<RankingSkeleton />}>
               <Ranking rows={report.model} />
             </Suspense>

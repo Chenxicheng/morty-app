@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export function RankingSkeleton(): React.JSX.Element {
   return (
-    <Card aria-label="正在加载用量排名" aria-busy="true">
+    <Card aria-label="正在加载模型排名" aria-busy="true">
       <CardContent className="space-y-3">
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-8 w-full" />

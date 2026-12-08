@@ -4,12 +4,15 @@ import { z } from 'zod'
 import { addCounts, emptyCounts, type Snapshot, type UsageGroup } from '../shared/usage'
 
 const count = z.number().int().nonnegative()
+const timestamp = z.number().int().min(0).max(253402300799999)
 const reply = z.object({
   id: z.string(),
   sessionId: z.string(),
   modelId: z.string(),
   agent: z.string(),
-  time: z.object({ created: z.number().int().min(0).max(253402300799999) }),
+  time: z.object({ created: timestamp, completed: timestamp.nullish() }),
+  finish: z.string().nullish(),
+  error: z.unknown().transform(Boolean).optional(),
   tokens: z.object({
     input: count,
     output: count,
@@ -73,12 +76,15 @@ async function summarizeFile(handle: FileHandle, path: string): Promise<FileGrou
   const groups = new Map<string, FileGroup>()
   for (const m of latest.values()) {
     const { input, output, reasoning, cache } = m.tokens
-    if (!(input || output || reasoning || cache.read || cache.write)) continue
+    const hasUsage = Boolean(input || output || reasoning || cache.read || cache.write)
+    const ended = Boolean(m.finish) || m.time.completed != null
+    if (!hasUsage && !ended) continue
     const date = new Date(m.time.created)
     const day = localDate.format(date)
     const hour = date.getHours()
     const key = JSON.stringify([m.sessionId, day, hour, m.agent, m.modelId])
     const group = groups.get(key) ?? {
+      canEstimateUncached: true,
       session: m.sessionId,
       day,
       hour,
@@ -86,7 +92,17 @@ async function summarizeFile(handle: FileHandle, path: string): Promise<FileGrou
       agent: m.agent,
       ...emptyCounts()
     }
-    addCounts(group, { input, output, reasoning, read: cache.read, write: cache.write, replies: 1 })
+    if (cache.write > 0 || cache.read > input) group.canEstimateUncached = false
+    addCounts(group, {
+      input,
+      output,
+      reasoning,
+      read: cache.read,
+      write: cache.write,
+      replies: Number(hasUsage),
+      calls: Number(ended),
+      failedCalls: Number(ended && (m.finish === 'error' || m.error === true))
+    })
     groups.set(key, group)
   }
   return [...groups.values()]

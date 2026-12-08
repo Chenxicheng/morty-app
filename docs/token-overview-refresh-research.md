@@ -1,14 +1,14 @@
 # Token 概览的缓存展示与刷新
 
-A 版已选定。摘要、用量趋势和排名各用一张 Card。工具栏左侧为时间范围按钮组，右侧为起止日期、自动刷新周期和手动刷新入口。Data Grid 固定按模型排名。
+A 版已选定。摘要、用量趋势和排名各用一张 Card。工具栏左侧为时间范围按钮组，右侧为起止日期、自动刷新周期和手动刷新入口。模型以列表展示。
 
 ## 总 Token 与缓存
 
-已采用所选周期的「输入 + 输出」作为「总 Token」，在数值下保留输入和输出。近 30 天的快照为 49,867,863，切换全部为 78,585,422。摘要、图表柱高和排名占比共用此口径。
+「总 Token」标题内提供两个口径，选项保存在本机。默认使用会话记录的输入加输出；「不含缓存（估算）」从输入中减去缓存读取后再加输出。摘要、趋势柱、图表提示及模型排名的输入、总量、顺序和占比同步更新。缓存读取量、缓存读取占比、推理和调用次数仍使用原始记录。若所选时段有缓存写入或单条记录读取超过输入，该时段只能查看会话记录口径。交互参考 [Magpie 概览](https://github.com/yetone/magpie/blob/71d7116cfb3e9157df23af60c05f96d279372f8a/internal/gui/assets/plugins/usage/page.js#L1068-L1099)和 [ReUI 单选菜单示例](https://reui.io/r/base-nova/c-dropdown-menu-7.json)。
 
-已在输入与输出的堆叠柱上叠加一条可隐藏的缓存读取线，共用 Token 纵轴，悬停或键盘查看时显示三项用量。缓存写入在本机快照中全为零，保留数据字段，在缓存摘要中展示。推理继续在摘要中单列。
+趋势图使用输入、输出两段堆叠柱，缓存口径只影响输入段。缓存摘要第三行显示[缓存读取占比](../GLOSSARY.md)，输入为零时显示「—」。推理继续在摘要中单列。第四栏按会话记录展示[模型调用](../GLOSSARY.md)总数和其中的失败次数。
 
-Magpie 的网关会预先从输入中扣掉缓存部分，因此它可以提供「含缓存」切换。Aipro 样本逐条满足缓存读取 ≤ 输入，但仅凭数值关系无法证明生产端已扣除缓存。举例来说，输入 100、输出 20、缓存读取 80 时，建议柱高为 120，缓存线标 80。如果再堆叠 80，柱高会变成 200，与所选的总量公式冲突。[Magpie 的缓存开关](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L1068-L1099) · [网关输入口径与趋势图](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L1274-L1311)
+Magpie 的网关会预先从输入中扣掉缓存部分，因此它可以提供「含缓存」切换。Aipro 样本逐条满足缓存读取 ≤ 输入，但仅凭数值关系无法证明生产端已扣除缓存。举例来说，输入 100、输出 20、缓存读取 80 时，含缓存时柱高为 120，扣除读取后的估算柱高为 40。如果再堆叠 80，柱高会变成 200，与所选的总量公式冲突。[Magpie 的缓存开关](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L1068-L1099) · [网关输入口径与趋势图](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L1274-L1311)
 
 本机有用量的回复都标记为 OpenRouter。其 Responses API 示例给出输入 1,300、输出 60、其中缓存读取 900，总数为 1,360；同一文档还注明 Anthropic Messages 接口使用不同的输入定义。目前未取得 Aipro 写入这些字段的映射，建议在「总 Token」旁明确写出计算式。[OpenRouter 用量口径](https://openrouter.ai/docs/cookbook/administration/usage-accounting)
 
@@ -41,7 +41,7 @@ Magpie 的概览默认 5 秒，可选关闭、5 秒、10 秒、30 秒、1 分钟
 
 这一方案在单个文件持续追加时仍会重读该文件。下一步可按字节偏移读取追加内容，但要保存最后完整行和受更新回复的旧值，在截断、替换时回退重算；会增加常驻状态。合成样例中，142 B 首读后，两次追加只需读 37 B 和 247 B，跨刷新补齐的半行与同回复更新均得到和全读一致的结果。是否升级取决于真实持续写入时的测量。
 
-正式页面采用 ReUI Frame 的指标分栏和 Data Grid 的非虚拟表格，图表使用 shadcn Chart。ReUI 的 Data Grid 上下文及表格渲染文件保留官方组件边界，便于从 registry 更新。供应商组件的泛型上下文与 React memo 约定仅限这三个文件，业务代码沿用项目检查。
+概览用 ReUI Frame 展示摘要和模型列表。趋势卡采用 shadcn Chart，自动刷新与模型排序沿用 ReUI 的 [Select 示例](https://reui.io/r/base-nova/c-select-1.json)。
 
 ## 空态、反馈与图表配色复核
 
@@ -49,16 +49,18 @@ Magpie 的概览默认 5 秒，可选关闭、5 秒、10 秒、30 秒、1 分钟
 
 Magpie 的 Overview 按所选时段有无调用判空。时段和刷新工具栏保留，四项统计、柱图与排行让位给时段说明。首次或更换时段需要远程读取时，先显示四个指标和费用骨架；已有快照的刷新直接保留内容。它的同色深浅柱表示输入与输出，缓存可并入输入段，其样式没有处理虚线跨柱的场景。[空态](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L1229-L1259) · [加载](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L647-L673) · [柱图](https://github.com/yetone/magpie/blob/eb94c49966de706b336ebdc8e4ed7020b6eba4a3/internal/gui/assets/plugins/usage/page.js#L1289-L1311)
 
-Aipro 的判定单位是有用量的回复。建议保留工具栏，并根据可执行的下一步显示内容：
+Aipro 在所选时段既无有用量的回复、也无已结束的模型调用时显示空态。建议保留工具栏，并根据可执行的下一步显示内容：
 
 - 所选时段为空、其他时段有记录：说明具体时段，给出「查看全部记录」。
-- 已成功读取、所有时段都为空：提示「还没有用量记录」，说明在 Aipro 完成一次有用量的回复后即可刷新。
+- 已成功读取、所有时段都为空：提示「还没有用量记录」，说明在 Aipro 完成一次模型调用后即可刷新。
 - 会话目录缺失、读取或解析失败：说明对应原因，原处提供重试；有上次成功的结果时保留它。
 - 首次打开和首次读取共用与摘要、图表、表格轮廓一致的骨架；切换时间范围直接使用内存汇总。自动刷新和手动刷新都保留上一帧数据。
 
 刷新图标按钮保留可访问名称「立即刷新」。悬停或键盘聚焦显示用途，点击或按 Enter 后立即刷新，同时在按钮旁显示「正在刷新」及完成后的检查时间，失败原因在数据区继续可见。Tooltip 使用受控开合，支持 Esc；减少动态效果时以静态图标配文字反馈。Lucide Animated 的 refresh-cw 有旋转动效，可按刷新状态驱动。Base UI 的默认点击行为会关闭 Tooltip，单独设置 title 无法满足点击后给反馈的要求。[动态图标源码](https://lucide-animated.com/r/refresh-cw.json) · [ReUI 图标 Tooltip 示例](https://reui.io/r/base-nova/c-tooltip-3.json) · [Base UI Tooltip](https://base-ui.com/react/components/tooltip)
 
-排名按模型展示总 Token、输入、输出、用量占比与有用量的回复。输入和输出取自已有分组汇总。首列名称与标题左边缘对齐，末列数字与标题区域右边缘对齐。名称和占比列较宽，数值列紧凑，全部表头居中。占比轨道在该列左端起始，百分比在右端对齐，二者之间的空间可伸缩。列内各行共用轨道宽度和百分比右边线，其他数值列保留右对齐。
+模型列表默认按总 Token 排序，可按调用次数降序排列，并在本机记住选择。排序只改变行序。模型名下显示调用数与已有失败数，右侧显示当前缓存口径的总 Token。按调用次数排序时，同次数的模型按 Token 降序。按 Token 排序时，同用量的模型按调用次数降序。输入、输出和缓存读取列于主数值下方。零用量的失败调用也计入模型调用。
+
+模型排名采用两行列表。模型名和调用结果在左侧，占比条旁显示百分比，总 Token 右对齐，输入、输出和缓存读取各占固定一列。窄窗口将占比移到下一行并显示「Token 占比」。时段内总量为零时显示「无 Token」。中间的百分比始终按 Token 计算。结构参考 [IBM Carbon 的只读列表](https://carbondesignsystem.com/components/structured-list/usage/)，数值对齐参考 [GOV.UK 表格数字排版](https://design-system.service.gov.uk/components/table/#numbers-in-a-table)，百分比与条形配对参考 [ReUI Progress](https://reui.io/components/progress/c-progress-1)。
 
 ### Kimi 实测与项目映射
 
@@ -76,7 +78,7 @@ Aipro 的判定单位是有用量的回复。建议保留工具栏，并根据�
 
 ### 图表实现与早期配色
 
-ReUI 的免费多系列柱图提供容器、图例与 Tooltip 的组合示例；其公开组合图目录归入 Pro。概览基于免费 c-chart-2 组合调整为两个堆叠 Bar 和一条同轴 Line，沿用已安装的 Recharts，保留键盘读数和隐藏缓存线的开关。[ReUI 免费示例](https://reui.io/components/chart/c-chart-2) · [官方 registry 源码](https://reui.io/r/base-nova/c-chart-2.json) · [组合图目录](https://reui.io/blocks/chart/composed-chart.md)
+ReUI 的免费多系列柱图提供容器、图例与 Tooltip 的组合示例；其公开组合图目录归入 Pro。旧版概览基于免费 c-chart-2 组合调整为两个堆叠 Bar 和一条同轴 Line，沿用已安装的 Recharts，保留键盘读数和隐藏缓存线的开关。[ReUI 免费示例](https://reui.io/components/chart/c-chart-2) · [官方 registry 源码](https://reui.io/r/base-nova/c-chart-2.json) · [组合图目录](https://reui.io/blocks/chart/composed-chart.md)
 
 早期版本曾用蓝、橙两个类别色，缓存采用莓色虚线。浅色主题的输入、输出、缓存线依次为 `#438AC7`、`#BA6D13`、`#47102F`；深色主题依次为 `#4576A5`、`#AD6616`、`#FFE3F0`。缓存线与两种柱填色的最低对比度为浅色 3.82∶1、深色 3.73∶1。两柱直接相邻的对比度约 1.1∶1，采用输入柱的卡片底色细边界并保留精确读数。两套柱填色与各自卡片底色至少 3.44∶1。小字号指标文字另行确保 4.5∶1。三种绘图用途共用同一组图例令牌，当前取值见下文。IBM Carbon 建议以有区分度的类别色表达不同序列；WCAG 2.2 对理解图形所必需的相邻视觉信息规定 3∶1，并给出使用对比分隔边界的方法。[IBM Carbon](https://carbondesignsystem.com/data-visualization/color-palettes/) · [WCAG 2.2 非文本对比](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast) · [G209 边界](https://www.w3.org/WAI/WCAG22/Techniques/general/G209)
 

@@ -1,14 +1,14 @@
 # Aipro 图表与字体颜色
 
-本版基于 Kimi 浅色变量设计图表、数字、标签、正文和状态文字。深色主题沿用相同的类别含义，在深色卡片上调整明度。预览使用 2026-11-08 至 2026-12-07 的本机用量快照；产品概览只将同色绿用于输入、输出及其数值。工作区和卡片沿用应用主题，图标继承标签或按钮的前景色，总量和排名占比使用中性色。缓存用紫色，推理用蓝色，回复用蓝灰色。具体取值见[主题变量](../src/renderer/src/assets/main.css)和[趋势图](../src/features/token-overview/renderer/usage-trend.tsx)。
+本版基于 Kimi 浅色变量设计图表、数字、标签、正文和状态文字。深色主题沿用相同的类别含义，在深色卡片上调整明度。预览使用 2026-11-08 至 2026-12-07 的本机用量快照；顶部四栏摘要的数值、标签与说明统一使用主题前景色，靠字号与字重区分层级。图表的输入与输出使用同色绿。工作区和卡片沿用应用主题。具体取值见[主题变量](../src/renderer/src/assets/main.css)和[趋势图](../src/features/token-overview/renderer/usage-trend.tsx)。
 
-趋势卡片采用 [ReUI c-chart-1](https://reui.io/components/chart/c-chart-1) 的基础柱图、横向网格与 Tooltip 排布。用量趋势只展示一张图，在同一刻度上绘制堆叠柱与缓存线。概览的 Token 读数统一按千进位显示 K、M、B、T。
+趋势卡片采用 [ReUI c-chart-1](https://reui.io/components/chart/c-chart-1) 的基础柱图、横向网格与 Tooltip 排布。用量趋势只展示一张图，在同一刻度上绘制输入、输出两段堆叠柱。概览的 Token 读数统一按千进位显示 K、M、B、T。
 
 ## 色相和画法
 
 输入与输出共用 Kimi 绿 `#16C456` 的派生色，独立分类图保留橙色，缓存取紫 `#985FFB`，推理、回复与正文使用不同比例的蓝 `#1783FF`。红 `#FF3849` 用于失败状态。以下取值为项目用途色，五个基础值另存为 `--ac-base-*`，可追溯到原色。
 
-Strata Overview 的 Run Time 图以较淡的柱身表示区段，用更清楚的顶边标记高度。其状态图使用成功、警告和失败色。本案借用淡填充、实色顶边和弱网格的做法，图例仍按输入、输出和缓存解释。可对照 [Strata Overview](https://strata-observability.reui.io/)、[Strata Sources](https://strata-observability.reui.io/sources) 和 [Kimi](https://www.kimi.com/)。
+Strata Overview 的 Run Time 图以较淡的柱身表示区段，用更清楚的顶边标记高度。其状态图使用成功、警告和失败色。本案借用淡填充、实色顶边和弱网格的做法，图例仍按输入和输出解释。可对照 [Strata Overview](https://strata-observability.reui.io/)、[Strata Sources](https://strata-observability.reui.io/sources) 和 [Kimi](https://www.kimi.com/)。
 
 ## Magpie 的视觉层级及本地取舍
 
@@ -16,7 +16,7 @@ Strata Overview 的 Run Time 图以较淡的柱身表示区段，用更清楚的
 
 从实现可以读出三个层次。先比较整柱高低，随后辨认浅底段和实色顶段；具体读数和日期再通过悬停查看。KPI 主数字使用字重和字号建立层级，单位、标签、说明用辅助文字色。折线、面积和不同状态可以有自己的编码；这里观察到的同色分段适用于同一总量的组成部分。[KPI 样式](https://github.com/yetone/magpie/blob/e12476728ce5f842c7115a1a85af0c7385cbbef1/internal/gui/assets/app.css#L1610-L1617)
 
-研究预览沿用低饱和绿，将输入画成浅色底段、输出画成实色顶段；薄边界帮助读出浅柱高度。缓存读取仍按 Aipro 原口径单列，以紫色虚线和菱形标记编码。指标保留彩色数字，标签统一为蓝灰色。排行的 `share` 令牌对固定卡面预混 70% 系列绿；若改用其他轨道颜色应重新混色。该研究预览曾提供下方输出刻度。产品概览在主图 Tooltip 中显示各项用量。
+研究预览沿用低饱和绿，将输入画成浅色底段、输出画成实色顶段；薄边界帮助读出浅柱高度。当前趋势图仅绘制输入与输出。缓存读取显示于摘要与模型列表。早期研究预览使用紫色缓存线和彩色指标。排行的 `share` 令牌对固定卡面预混 70% 系列绿；若改用其他轨道颜色应重新混色。该研究预览曾提供下方输出刻度。产品概览在主图 Tooltip 中显示各项用量。
 
 ## 浅色配方
 
