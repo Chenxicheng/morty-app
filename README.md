@@ -13,6 +13,8 @@ pnpm dev
 
 首次安装需要下载 Electron。
 
+要让 Codex 检查已打开的开发窗口，见 [Codex MCP 调试](docs/codex-mcp-debugging.md)。
+
 ## 验证
 
 ```sh
