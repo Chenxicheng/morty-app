@@ -14,7 +14,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
-    "dev:codex": "electron-vite dev --remoteDebuggingPort 9222",
+    "dev:mcp": "electron-vite dev --remoteDebuggingPort 9222",
     "build": "pnpm typecheck && electron-vite build",
     "test": "vitest run && electron-vite build && electron tests/smoke.mjs && electron tests/token-overview/smoke.mts",
     "postinstall": "install-electron && electron-builder install-app-deps",
