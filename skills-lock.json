@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "design-playful-app-icons": {
+      "commit": "25999ce51318125524ce4672ed81a6aeafc5539e",
+      "computedHash": "6087b8d8caa2e3df2da06796b5131529bef35c56e9845a53d3e5238e0ec98214",
+      "skillPath": "skills/design-playful-app-icons/SKILL.md",
+      "source": "chunkithwang/design-playful-app-icons",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "dc596cc050ee187d0a3d67360e764e4c8238f543",
+      "computedHash": "4bbcb6719a8f0f6f7fb46752e1c360791d7758a837708e300a06fc7d6907938c",
+      "skillPath": "harness/pstack/claude-code/skills/unslop/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
