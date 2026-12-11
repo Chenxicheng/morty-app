@@ -57,7 +57,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   if (!app.isPackaged) app.dock?.setIcon(appIcon)
-  const refresh = createUsageStore(join(app.getPath('home'), '.aipro', 'sessions'))
+  const refresh = createUsageStore(join(app.getPath('home'), '.config', 'aipro', 'sessions'))
   let lastDiagnostic = ''
   ipcMain.handle(
     usageChannel,

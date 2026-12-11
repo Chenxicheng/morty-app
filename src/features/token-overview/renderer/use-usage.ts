@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Snapshot, UsageResult } from '../shared/usage'
 
 const failed = {
-  missing: '找不到 ~/.aipro/sessions，请在 Aipro 创建会话后重试。',
+  missing: '找不到 ~/.config/aipro/sessions，请在 Aipro 创建会话后重试。',
   invalid: '会话日志的格式无法识别，请检查 Aipro 会话文件后重试。',
   read: '无法读取会话目录，请检查本机目录和读取权限后重试。'
 }

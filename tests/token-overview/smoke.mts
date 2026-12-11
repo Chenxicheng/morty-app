@@ -6,9 +6,8 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const home = await realpath(await mkdtemp(join(tmpdir(), 'overview-smoke-')))
-const sessions = join(home, '.aipro', 'sessions')
+const sessions = join(home, '.config', 'aipro', 'sessions')
 const log = join(sessions, 'fixture.jsonl')
-await mkdir(sessions, { recursive: true })
 app.setPath('home', home)
 app.setPath('userData', home)
 const event = {
@@ -27,7 +26,6 @@ const event = {
 const records = Array.from({ length: 11 }, (_, i) =>
   JSON.stringify({ ...event, message: { ...event.message, id: String(i), modelId: 'model-' + i } })
 )
-await writeFile(log, records.join('\n') + '\n')
 const timeout = setTimeout(() => app.exit(1), 20000)
 app.once('browser-window-created', (_, window) => {
   window.webContents.once('did-finish-load', async () => {
@@ -49,6 +47,12 @@ app.once('browser-window-created', (_, window) => {
     }
     let status = 0
     try {
+      await waitFor(
+        "document.querySelector('[role=alert]')?.textContent.includes('~/.config/aipro/sessions')"
+      )
+      await mkdir(sessions, { recursive: true })
+      await writeFile(log, records.join('\n') + '\n')
+      await click('重试')
       await waitFor(total + "==='110K'")
       await waitFor('document.querySelectorAll("ul[aria-label=模型排名] li").length === 11')
       assert.equal(
