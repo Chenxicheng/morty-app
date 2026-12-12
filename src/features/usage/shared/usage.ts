@@ -1,4 +1,3 @@
-export const usageChannel = 'token-overview:refresh'
 export const periods = ['今天', '近 7 天', '近 30 天', '全部'] as const
 export type Period = (typeof periods)[number]
 export type Counts = {
@@ -11,18 +10,32 @@ export type Counts = {
   calls: number
   failedCalls: number
 }
-export type UsageGroup = Counts & {
+
+export type Filters = { period: Period; excludeCache: boolean }
+export type UsageSummary = {
+  start: string
+  today: string
+  hasEarlierUsage: boolean
+  total: number
+  totals: Counts
+  recordedInput: number
   canEstimateUncached: boolean
-  day: string
-  hour: number
-  model: string
-  agent: string
-  session: number
+  readExceedsInput: boolean
+  excludingCache: boolean
+  sessions: number
 }
-export type Snapshot = { revision: number; groups: UsageGroup[] }
-export type UsageResult =
-  { ok: true; snapshot?: Snapshot } | { ok: false; issue: 'missing' | 'invalid' | 'read' }
-export type RefreshUsage = (revision: number) => Promise<UsageResult>
+export type Ranking = Pick<Counts, 'input' | 'output' | 'read' | 'calls' | 'failedCalls'> & {
+  name: string
+  total: number
+  share: number
+}
+export type Bucket = Counts & { label: string }
+export type OverviewReport = UsageSummary & {
+  bucketDays: number
+  buckets: Bucket[]
+  model: Ranking[]
+}
+
 export function emptyCounts(): Counts {
   return {
     input: 0,

@@ -6,6 +6,7 @@ import { app } from 'electron'
 
 const profile = mkdtempSync(join(tmpdir(), 'morty-smoke-'))
 app.setPath('userData', profile)
+app.setPath('home', profile)
 app.once('quit', () => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }))
 
 const timeout = setTimeout(() => {
@@ -139,7 +140,7 @@ app.on('browser-window-created', (_, window) => {
         labels: ['概览', '会话'],
         menuHeight: 32,
         menuInsets: [8, 8],
-        sessionsHidden: true,
+        sessionsHidden: false,
         iconWidth: 16,
         topBar: true,
         topBarHeight: true,

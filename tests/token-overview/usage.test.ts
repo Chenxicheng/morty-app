@@ -3,11 +3,23 @@ import { mkdtemp, mkdir, writeFile, appendFile, rm, realpath, symlink } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  createUsageStore,
+  createAiproProvider,
   InvalidUsage,
-  MissingSessions
-} from '../../src/features/token-overview/main/usage-store'
-import { compact, makeReport } from '../../src/features/token-overview/renderer/report'
+  type SourceSession
+} from '../../src/providers/aipro/provider'
+import { MissingSessions } from '../../src/providers/aipro/files'
+import { compact } from '../../src/features/usage/renderer/format'
+import { selectUsage } from '../../src/features/usage/main/scope'
+import { makeReport } from '../../src/features/token-overview/main/report'
+import type { Period, OverviewReport } from '../../src/features/usage/shared/usage'
+function overview(
+  items: SourceSession[],
+  today: string,
+  period: Period,
+  exclude = false
+): OverviewReport {
+  return makeReport(selectUsage(items, today, period, exclude))
+}
 
 const roots: string[] = []
 async function directory(): Promise<string> {
@@ -40,10 +52,10 @@ it('replaces changed files, removes deleted contributions and counts a parent an
     child = join(root, 'tasks', 'child.jsonl')
   await writeFile(parent, message('a', 1) + '\n' + message('a', 10) + '\n')
   await writeFile(child, message('b', 4, 'child') + '\n')
-  const load = createUsageStore(root)
+  const load = createAiproProvider(root)
   const first = await load()
   expect(await load()).toBe(first)
-  const report = makeReport(first.groups, '2026-12-07', '近 7 天')
+  const report = overview(first.sessions, '2026-12-07', '近 7 天')
   expect([
     report.total,
     report.sessions,
@@ -52,22 +64,57 @@ it('replaces changed files, removes deleted contributions and counts a parent an
     report.model.length
   ]).toEqual([24, 1, 2, 6, 1])
   expect(report.buckets.reduce((sum, b) => sum + b.input + b.output, 0)).toBe(24)
-  expect(makeReport(first.groups, '2026-12-07', '今天').totals.replies).toBe(0)
+  expect(overview(first.sessions, '2026-12-07', '今天').totals.replies).toBe(0)
   const partial = message('a', 25)
   await appendFile(parent, partial.slice(0, 21))
-  expect(makeReport((await load()).groups, '2026-12-07', '全部').total).toBe(24)
+  expect(overview((await load()).sessions, '2026-12-07', '全部').total).toBe(24)
   await appendFile(parent, partial.slice(21) + '\n')
   await rm(child)
-  expect(makeReport((await load()).groups, '2026-12-07', '全部').total).toBe(30)
+  expect(overview((await load()).sessions, '2026-12-07', '全部').total).toBe(30)
   await writeFile(parent, 'broken\n')
   await expect(load()).rejects.toBeInstanceOf(InvalidUsage)
   await writeFile(parent, message('c', 8))
-  expect(makeReport((await load()).groups, '2026-12-07', '全部').total).toBe(13)
+  expect(overview((await load()).sessions, '2026-12-07', '全部').total).toBe(13)
 })
+it('only publishes a new revision when a file contributes different usage', async () => {
+  const root = await directory()
+  const load = createAiproProvider(root)
+  const log = join(root, 'session.jsonl')
+  const other = join(root, 'other.jsonl')
+  const ignored = '{"type":"other"}\n'
+  await writeFile(log, message('a', 10) + '\n')
+  const first = await load()
+  await appendFile(log, ignored)
+  expect(await load()).toBe(first)
+  await writeFile(other, ignored)
+  expect(await load()).toBe(first)
+  await rm(other)
+  expect(await load()).toBe(first)
+  const update = message('a', 20)
+  await appendFile(log, update.slice(0, 21))
+  expect(await load()).toBe(first)
+  await appendFile(log, update.slice(21) + '\n')
+  const changed = await load()
+  expect(changed.revision).toBe(first.revision + 1)
+  expect(changed.sessions[0].steps[0].input).toBe(20)
+  await rm(log)
+  await writeFile(other, ignored)
+  expect(await load()).toEqual({ revision: changed.revision + 1, sessions: [], metadataIssues: 0 })
+})
+
+it('flags a single excessive cache read even when other inputs hide it in the total', async () => {
+  const root = await directory()
+  await writeFile(join(root, 'usage.jsonl'), [message('a', 1), message('b', 100)].join('\n'))
+  const { sessions } = await createAiproProvider(root)()
+  const report = overview(sessions, '2026-12-02', '今天', true)
+  expect(report).toMatchObject({ readExceedsInput: true, excludingCache: false, total: 111 })
+  expect(overview(sessions, '2026-12-03', '今天').readExceedsInput).toBe(false)
+})
+
 it('distinguishes missing and empty directories and skips symlinks to external logs', async () => {
   const dir = await directory(),
     root = join(dir, 'sessions'),
-    load = createUsageStore(root)
+    load = createAiproProvider(root)
   await expect(load()).rejects.toBeInstanceOf(MissingSessions)
   await mkdir(root)
   if (process.platform !== 'win32') {
@@ -77,7 +124,7 @@ it('distinguishes missing and empty directories and skips symlinks to external l
   }
   const [a, b] = await Promise.all([load(), load()])
   expect(a).toBe(b)
-  expect(a.groups).toEqual([])
+  expect(a.sessions).toEqual([])
 })
 
 it.each(['broken', '{"type":}', JSON.stringify({ type: 'message.put', message: { role: null } })])(
@@ -85,7 +132,7 @@ it.each(['broken', '{"type":}', JSON.stringify({ type: 'message.put', message: {
   async (record) => {
     const root = await directory()
     await writeFile(join(root, 'invalid.jsonl'), record)
-    await expect(createUsageStore(root)()).rejects.toBeInstanceOf(InvalidUsage)
+    await expect(createAiproProvider(root)()).rejects.toBeInstanceOf(InvalidUsage)
   }
 )
 
@@ -105,8 +152,8 @@ it('counts one ended call per final message, including zero-usage failures and r
     path,
     events.map((m) => JSON.stringify({ type: 'message.put', message: m })).join('\n')
   )
-  const snapshot = await createUsageStore(root)()
-  const report = makeReport(snapshot.groups, '2026-12-07', '全部')
+  const snapshot = await createAiproProvider(root)()
+  const report = overview(snapshot.sessions, '2026-12-07', '全部')
   expect(report.totals).toMatchObject({
     calls: 3,
     failedCalls: 1,
@@ -138,10 +185,10 @@ it('uses the selected input for totals, time buckets, model order and shares', a
   other.message.tokens.cache.read = 0
   const log = join(root, 'scope.jsonl')
   await writeFile(log, [cached, other].map((e) => JSON.stringify(e)).join('\n'))
-  const load = createUsageStore(root)
-  const { groups } = await load()
-  const recorded = makeReport(groups, '2026-12-02', '今天')
-  const estimate = makeReport(groups, '2026-12-02', '今天', true)
+  const load = createAiproProvider(root)
+  const { sessions } = await load()
+  const recorded = overview(sessions, '2026-12-02', '今天')
+  const estimate = overview(sessions, '2026-12-02', '今天', true)
   expect([recorded.total, recorded.model[0].name]).toEqual([150, 'model'])
   expect([estimate.total, estimate.recordedInput, estimate.totals.read]).toEqual([60, 140, 90])
   expect(estimate.buckets[8]).toMatchObject({ input: 50, output: 10, read: 90 })
@@ -149,7 +196,7 @@ it('uses the selected input for totals, time buckets, model order and shares', a
     ['second', 45, 0.75],
     ['model', 15, 0.25]
   ])
-  expect(makeReport(groups, '2026-12-02', '今天').total).toBe(150)
+  expect(overview(sessions, '2026-12-02', '今天').total).toBe(150)
 
   for (const cache of [
     { read: 51, write: 0 },
@@ -158,13 +205,13 @@ it('uses the selected input for totals, time buckets, model order and shares', a
     const incompatible = JSON.parse(message('extra', 50))
     incompatible.message.tokens.cache = cache
     await writeFile(log, [cached, other, incompatible].map((e) => JSON.stringify(e)).join('\n'))
-    const fallback = makeReport((await load()).groups, '2026-12-02', '今天', true)
+    const fallback = overview((await load()).sessions, '2026-12-02', '今天', true)
     expect([fallback.canEstimateUncached, fallback.excludingCache, fallback.total]).toEqual([
       false,
       false,
       205
     ])
-    expect(makeReport((await load()).groups, '2026-12-03', '今天', true).canEstimateUncached).toBe(
+    expect(overview((await load()).sessions, '2026-12-03', '今天', true).canEstimateUncached).toBe(
       true
     )
   }

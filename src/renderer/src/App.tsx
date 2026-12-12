@@ -1,5 +1,4 @@
-import { LayoutGridIcon, MessagesSquareIcon } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -18,19 +17,12 @@ import {
   SidebarProvider
 } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { OverviewSkeleton } from '../../features/token-overview/renderer/overview-skeleton'
-
-const OverviewPage = lazy(() => import('../../features/token-overview/renderer/overview-page'))
-
-const sections = [
-  { title: '概览', icon: LayoutGridIcon },
-  { title: '会话', icon: MessagesSquareIcon }
-] as const
+import { UsageState } from '@/components/business/usage-layout'
+import { navigation } from './navigation'
 
 function App(): React.JSX.Element {
-  const [activeSection, setActiveSection] = useState<(typeof sections)[number]['title']>('概览')
-
-  const [visitedOverview, setVisitedOverview] = useState(true)
+  const [activeId, setActiveId] = useState<(typeof navigation)[number]['id']>(navigation[0].id)
+  const activeSection = navigation.find((section) => section.id === activeId)!
 
   return (
     <TooltipProvider>
@@ -48,7 +40,7 @@ function App(): React.JSX.Element {
               <BreadcrumbItem>
                 <h1 id="workspace-title">
                   <BreadcrumbPage className="text-[0.8125rem] font-medium">
-                    {activeSection}
+                    {activeSection.title}
                   </BreadcrumbPage>
                 </h1>
               </BreadcrumbItem>
@@ -66,15 +58,12 @@ function App(): React.JSX.Element {
               <SidebarGroup>
                 <SidebarGroupContent className="px-0">
                   <SidebarMenu className="gap-1">
-                    {sections.map(({ title, icon: Icon }) => (
-                      <SidebarMenuItem key={title} hidden={title === '会话'}>
+                    {navigation.map(({ id, title, icon: Icon }) => (
+                      <SidebarMenuItem key={id}>
                         <SidebarMenuButton
-                          aria-current={activeSection === title ? 'page' : undefined}
-                          isActive={activeSection === title}
-                          onClick={() => {
-                            if (title === '概览') setVisitedOverview(true)
-                            setActiveSection(title)
-                          }}
+                          aria-current={activeId === id ? 'page' : undefined}
+                          isActive={activeId === id}
+                          onClick={() => setActiveId(id)}
                           tooltip={{
                             children: title,
                             hidden: false,
@@ -94,19 +83,15 @@ function App(): React.JSX.Element {
           </Sidebar>
           <SidebarInset
             aria-labelledby="workspace-title"
-            className={
-              activeSection === '概览'
-                ? 'min-w-0 overflow-auto rounded-tl-panel border bg-workspace @container/overview'
-                : 'min-w-0 overflow-auto rounded-tl-panel border'
-            }
+            className="min-w-0 overflow-auto rounded-tl-panel border bg-workspace"
           >
-            {visitedOverview && (
-              <div hidden={activeSection !== '概览'} className="h-full overflow-auto">
-                <Suspense fallback={<OverviewSkeleton toolbar />}>
-                  <OverviewPage visible={activeSection === '概览'} />
-                </Suspense>
-              </div>
-            )}
+            <UsageState>
+              {navigation.map(({ id, page: Page }) => (
+                <div key={id} hidden={activeId !== id} className="h-full overflow-auto">
+                  <Page visible={activeId === id} />
+                </div>
+              ))}
+            </UsageState>
           </SidebarInset>
         </div>
       </SidebarProvider>

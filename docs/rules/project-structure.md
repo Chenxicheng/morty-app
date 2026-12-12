@@ -7,11 +7,14 @@
 | `src/main/`                        | 应用级 Electron 生命周期、窗口管理与入口 |
 | `src/preload/`                     | 应用级 preload 入口                      |
 | `src/renderer/src/`                | 应用级界面入口、布局与共享 UI            |
+| `src/providers/<source>/` | 主进程使用的独立数据源，负责读取、校验、关联和缓存，不依赖 Electron、界面或具体业务 |
 | `src/features/<feature>/`          | 按菜单页面或用户任务组织的业务功能切片   |
 | `src/features/<feature>/main/`     | 该功能的主进程入口、实现和输入 schema    |
 | `src/features/<feature>/preload/`  | 该功能的有限桥接                         |
 | `src/features/<feature>/renderer/` | 该功能的页面、展示和交互                 |
 | `src/features/<feature>/shared/`   | 不依赖 Node.js 或 Electron 运行时的共享契约 |
+
+跨菜单共用的业务规则按用户任务放入独立功能切片，页面私有查询保留在各自功能中。数据源按来源命名，类型与读取器就近维护，移除来源时一并清理专属实现和测试。
 
 按当前功能需要创建目录。输入 schema 放在负责校验的实现旁。删除功能时清理专属代码和测试。移动文件时同步更新导入、构建入口和文档引用，清理空目录。
 
@@ -34,6 +37,7 @@
 
 ## 测试归档
 
+- 数据源测试位于 `tests/providers/<source>/`，沿用功能测试的命名与样本约定。
 - 功能测试位于 `tests/<feature>/`，单测文件用 `*.test.ts` 或 `*.test.tsx`。框架冒烟检查位于 [tests/smoke.mjs](../../tests/smoke.mjs)。
 - fixture 使用匿名合成数据，按需放入功能测试的 `fixtures/`，按用途命名。
 

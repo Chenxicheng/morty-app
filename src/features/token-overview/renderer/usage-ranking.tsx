@@ -8,7 +8,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { compact, format, type Ranking } from './report'
+import { compact, format } from '../../usage/renderer/format'
+import type { Ranking } from '../../usage/shared/usage'
 
 const sorts = [
   { value: 'tokens', label: '总 Token' },
@@ -75,10 +76,10 @@ function UsageRanking({ rows }: { rows: Ranking[] }): React.JSX.Element {
               <li key={row.name} className={rowLayout + ' gap-y-2 py-3'}>
                 <div className="min-w-0">
                   <div className="wrap-anywhere text-sm font-semibold">{row.name}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">
+                  <div className="mt-1 text-xs tabular-nums text-muted-foreground">
                     {format.format(row.calls)} 次调用
                     {row.failedCalls > 0 && (
-                      <span className="text-destructive">
+                      <span className="font-medium text-destructive">
                         {' '}
                         · {format.format(row.failedCalls)} 次失败
                       </span>
@@ -97,7 +98,7 @@ function UsageRanking({ rows }: { rows: Ranking[] }): React.JSX.Element {
                         className="min-w-0 flex-1 [&_[data-slot=progress-indicator]]:bg-(--ac-output-fill)"
                       />
                       <span
-                        className="w-[6ch] text-right text-xs font-medium tabular-nums"
+                        className="w-[6ch] shrink-0 text-right text-sm font-medium tabular-nums"
                         aria-hidden="true"
                       >
                         {shareText}
@@ -108,8 +109,8 @@ function UsageRanking({ rows }: { rows: Ranking[] }): React.JSX.Element {
                   )}
                 </div>
                 <div className="col-start-2 row-start-1 text-right tabular-nums @min-[50rem]/overview:col-start-3">
-                  <strong className="text-base font-semibold" title={format.format(row.total)}>
-                    {compact.format(row.total)}
+                  <strong className="wrap-anywhere text-base font-semibold">
+                    {format.format(row.total)}
                   </strong>
                   <span className="ms-1 text-xs text-muted-foreground @min-[50rem]/overview:sr-only">
                     Token

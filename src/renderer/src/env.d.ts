@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
-import type { RefreshUsage } from '../../features/token-overview/shared/usage'
+import type { UsageApi } from '../../features/usage/shared/api'
 declare global {
   interface Window {
-    tokenOverview: { refresh: RefreshUsage }
+    usage: UsageApi
   }
 }

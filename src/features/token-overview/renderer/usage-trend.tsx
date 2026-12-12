@@ -13,7 +13,8 @@ import {
   ChartTooltipContent,
   type ChartConfig
 } from '@/components/ui/chart'
-import { compact, format, type Bucket } from './report'
+import { compact, format } from '../../usage/renderer/format'
+import type { Bucket } from '../../usage/shared/usage'
 
 const series = {
   input: {
@@ -34,8 +35,7 @@ const timeAxis = {
   tickLine: false,
   axisLine: false,
   minTickGap: 22,
-  tickMargin: 8,
-  tickFormatter: (label: string) => (label.includes('-') ? label.slice(5, 10) : label)
+  tickMargin: 8
 }
 const countAxis = {
   stroke: 'var(--muted-foreground)',
@@ -52,30 +52,28 @@ const usageTooltip = (
   <ChartTooltipContent
     indicator="dot"
     className="min-w-40 gap-2.5"
-    labelClassName="border-b border-border/50 pb-2"
-    formatter={(value, name) => {
-      const item = series[name as keyof typeof series]
-      return (
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <i aria-hidden="true" className={item.swatch} />
-            {item.label}
-          </span>
-          <span className="font-semibold text-foreground tabular-nums">
-            <span aria-hidden="true">{compact.format(Number(value))}</span>
-            <span className="sr-only">{format.format(Number(value))}</span>
-          </span>
-        </div>
-      )
-    }}
+    labelClassName="grid gap-1 border-b border-border/50 pb-2"
+    labelFormatter={(label, payload) => (
+      <>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="flex justify-between gap-3 font-semibold tabular-nums">
+          <span>合计</span>
+          <span>{format.format(payload.reduce((sum, item) => sum + Number(item.value), 0))}</span>
+        </span>
+      </>
+    )}
   />
 )
 
 export function UsageTrend({
   buckets,
+  bucketDays,
+  showYear,
   excludingCache
 }: {
   buckets: Bucket[]
+  bucketDays: number
+  showYear: boolean
   excludingCache: boolean
 }): React.JSX.Element {
   return (
@@ -84,6 +82,7 @@ export function UsageTrend({
         <CardTitle>用量趋势</CardTitle>
         <CardDescription>
           {excludingCache ? '输入已扣除缓存读取（估算）' : '按会话记录汇总输入与输出'}
+          {bucketDays > 1 && ' · 每柱最多 ' + bucketDays + ' 天'}
         </CardDescription>
         <CardAction className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
@@ -105,7 +104,12 @@ export function UsageTrend({
             aria-label="用量趋势，左右方向键查看每个时段的用量"
           >
             <CartesianGrid vertical={false} stroke="var(--ac-grid)" />
-            <XAxis {...timeAxis} />
+            <XAxis
+              {...timeAxis}
+              tickFormatter={(label: string) =>
+                label.includes('-') ? label.slice(showYear ? 0 : 5, 10) : label
+              }
+            />
             <YAxis {...countAxis} />
             <ChartTooltip cursor={false} content={usageTooltip} />
             <Bar

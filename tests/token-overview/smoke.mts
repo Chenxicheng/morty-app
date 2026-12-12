@@ -54,6 +54,18 @@ app.once('browser-window-created', (_, window) => {
       await writeFile(log, records.join('\n') + '\n')
       await click('重试')
       await waitFor(total + "==='110K'")
+      assert.equal(
+        await read("document.querySelector('dl button').textContent"),
+        '总 Token（按记录）'
+      )
+      assert.equal(await read("document.querySelectorAll('button[aria-label=立即刷新]').length"), 1)
+      const revision = await read('window.usage.refresh().then(r => r.revision)')
+      await appendFile(log, '{"type":"other"}\n')
+      assert.equal(await read('window.usage.refresh().then(r => r.revision)'), revision)
+      await assert.rejects(
+        read("window.usage.overview({period:'今天',excludeCache:false,path:'test'})"),
+        /Invalid usage request/
+      )
       await waitFor('document.querySelectorAll("ul[aria-label=模型排名] li").length === 11')
       assert.equal(
         await read(`(() => {
@@ -122,7 +134,7 @@ app.once('browser-window-created', (_, window) => {
       await waitFor(total + "==='55K'")
       assert.equal(await read("document.querySelector('dl dd').title"), '55,022')
       assert.equal(
-        await read("document.querySelector('ul[aria-label=模型排名] li strong').title"),
+        await read("document.querySelector('ul[aria-label=模型排名] li strong').textContent"),
         '5,002'
       )
       assert.equal(
@@ -194,7 +206,7 @@ app.once('browser-window-created', (_, window) => {
       await waitFor(sort + ".querySelector('[data-slot=select-value]').textContent === '调用次数'")
       await waitFor(first + ".innerText.startsWith('model-2')")
       assert.equal(await read(first + '.innerText'), modelBeforeSort)
-      assert.equal(await read(first + ".querySelector('strong').title"), '10,002')
+      assert.equal(await read(first + ".querySelector('strong').textContent"), '10,002')
       assert.equal(await read(first + ".innerText.includes('3 次调用 · 2 次失败')"), true)
       assert.equal(await read(first + ".innerText.includes('8.3%')"), true)
       const shareWidth = await read(
@@ -219,7 +231,7 @@ app.once('browser-window-created', (_, window) => {
         '调用次数'
       )
       const row = 'document.querySelector("ul[aria-label=模型排名] li")'
-      assert.equal(await read(row + ".querySelector('strong').title"), '10,002')
+      assert.equal(await read(row + ".querySelector('strong').textContent"), '10,002')
       assert.equal(await read(row + ".innerText.includes('1 次调用')"), true)
       const interval = "document.querySelector('[aria-labelledby=refresh-interval-label]')"
       await read(interval + '.focus()')
@@ -261,6 +273,39 @@ app.once('browser-window-created', (_, window) => {
         await read('document.querySelector("dl").innerText.includes("缓存读取占比 —")'),
         true
       )
+      const excessive = JSON.parse(records[0])
+      excessive.message.tokens.cache.read = 12500
+      await writeFile(log, JSON.stringify(excessive) + '\n')
+      await read(refresh + '.click()')
+      await waitFor("document.querySelector('dl').innerText.includes('读取量超过输入')")
+      assert.equal(await read("document.querySelector('dl').innerText.includes('125.00%')"), true)
+      assert.equal(await read("document.querySelector('dl dd').title"), '10,002')
+      await waitFor("!!document.querySelector('.recharts-bar path')")
+      window.focus()
+      window.webContents.focus()
+      await read("document.querySelector('.recharts-surface[tabindex]').focus()")
+      await waitFor("document.activeElement.matches('.recharts-surface') && document.hasFocus()")
+      key('Right')
+      const tooltip = "document.querySelector('.recharts-tooltip-wrapper')?.innerText"
+      await waitFor(tooltip + "?.includes('合计')")
+      const details = await read(tooltip)
+      assert.match(String(details), /10,002/)
+      assert.match(String(details), /10,000/)
+      assert.match(String(details), /输出\s*2/)
+      const lastYear = new Date().getFullYear() - 1
+      const previous = JSON.parse(records[1])
+      previous.message.time.created = new Date(lastYear, 6, 1, 12).getTime()
+      await appendFile(log, JSON.stringify(previous) + '\n')
+      await read(refresh + '.click()')
+      await waitFor("document.querySelector('dl dd').title === '20,004'")
+      assert.equal(
+        await read("document.querySelector('main').innerText.includes('每柱最多 7 天')"),
+        true
+      )
+      const years = `Array.from(document.querySelectorAll('.recharts-cartesian-axis-tick-value'),
+        tick => tick.textContent.slice(0, 4))`
+      await waitFor(years + ".includes('" + lastYear + "')")
+      assert.equal(await read(years + ".includes('" + (lastYear + 1) + "')"), true)
       await writeFile(log, '')
       window.focus()
       window.webContents.focus()

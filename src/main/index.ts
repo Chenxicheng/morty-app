@@ -1,16 +1,10 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import appIcon from '../../build/air-pro-a-monochrome.png?asset'
 import windowsIcon from '../../build/air-pro-a-monochrome.ico?asset'
+import { registerUsage } from '../features/usage/main/register-usage'
 
-import { pathToFileURL } from 'node:url'
-import {
-  createUsageStore,
-  InvalidUsage,
-  InvalidUsagePath,
-  MissingSessions
-} from '../features/token-overview/main/usage-store'
-import { usageChannel, type UsageResult } from '../features/token-overview/shared/usage'
 const entrypoints = new WeakMap<Electron.WebContents, string>()
 
 function createWindow(): void {
@@ -57,43 +51,11 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   if (!app.isPackaged) app.dock?.setIcon(appIcon)
-  const refresh = createUsageStore(join(app.getPath('home'), '.config', 'aipro', 'sessions'))
-  let lastDiagnostic = ''
-  ipcMain.handle(
-    usageChannel,
-    async (event, revision: unknown, ...extra: unknown[]): Promise<UsageResult> => {
-      if (
-        !event.senderFrame ||
-        event.senderFrame !== event.sender.mainFrame ||
-        event.senderFrame.url !== entrypoints.get(event.sender) ||
-        extra.length ||
-        typeof revision !== 'number' ||
-        !Number.isSafeInteger(revision) ||
-        revision < 0
-      )
-        throw new Error('Invalid usage request')
-      try {
-        const snapshot = await refresh()
-        lastDiagnostic = ''
-        return revision === snapshot.revision ? { ok: true } : { ok: true, snapshot }
-      } catch (error) {
-        const issue =
-          error instanceof MissingSessions
-            ? 'missing'
-            : error instanceof InvalidUsage
-              ? 'invalid'
-              : 'read'
-        const detail =
-          error instanceof InvalidUsage || error instanceof InvalidUsagePath
-            ? error.message
-            : error instanceof Error && 'syscall' in error && 'code' in error
-              ? String(error.syscall) + ' ' + String(error.code)
-              : issue
-        if (detail !== lastDiagnostic) console.warn('Token overview read:', detail)
-        lastDiagnostic = detail
-        return { ok: false, issue }
-      }
-    }
+  registerUsage(
+    ({ sender, senderFrame }) =>
+      senderFrame !== null &&
+      senderFrame === sender.mainFrame &&
+      senderFrame.url === entrypoints.get(sender)
   )
   app.setAppUserModelId('app.morty.desktop')
   createWindow()
