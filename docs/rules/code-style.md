@@ -1,11 +1,19 @@
 # Code Style
 
-格式与静态检查以项目配置为准。 [Prettier](../../.prettierrc.yaml) · [ESLint](../../eslint.config.mjs) · [Node TypeScript](../../tsconfig.node.json) · [Web TypeScript](../../tsconfig.web.json)
+格式与静态检查以项目配置为准。 [Prettier](../../.prettierrc.yaml) · [ESLint](../../eslint.config.mjs) · [Node TypeScript](../../tsconfig.node.json) · [Web TypeScript](../../tsconfig.web.json) · [测试 TypeScript](../../tsconfig.test.json)
+
+## 审查范围
+
+按项目格式化后的行数审查。函数超过 50 行时检查是否混合多项职责、分支或副作用。源码文件超过 400 行时检查是否有可独立维护的职责。超过 800 行时按职责拆分，或在本次审查说明保留理由。
+
+生成文件免于行数审查。连续 JSX、声明式配置、测试和第三方维护文件按用途评估。保留清晰的连续逻辑，避免为减少行数压缩代码或引入无独立职责的调用。
 
 ## 模块导入
 
+[架构检查](../../eslint.config.mjs)按源码所在目录和目标模块检查直接依赖，覆盖静态导入、再导出、字面量动态导入与 require。调整路径别名或进程边界时同步核对[正反例](../../tests/import-boundaries.test.ts)。
+
 - `src/renderer/src/` 内跨目录导入用 `@/`，同目录可用相对路径。引用该目录外的功能源码时，使用构建与 TypeScript 配置支持的路径。主进程和 preload 按各自的配置导入。
-- 直接导入目标模块。第三方包使用公开且带类型的入口。源码导入省略扩展名，Node.js 内置模块用 `node:` 前缀。
+- 直接导入目标模块。第三方包使用公开且带类型的入口。源码导入省略扩展名，Node.js 内置模块用 `node:` 前缀。由 Electron 直接执行的测试入口采用显式文件扩展名。
 
 ## 命名与表达
 
