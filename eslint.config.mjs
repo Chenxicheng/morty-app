@@ -1,3 +1,5 @@
+import { isBuiltin } from 'node:module'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { defineConfig } from 'eslint/config'
 import css from '@eslint/css'
 import html from '@html-eslint/eslint-plugin'
@@ -34,6 +36,58 @@ const noComment = {
   }
 }
 
+const src = resolve(import.meta.dirname, 'src')
+
+function layerOf(file) {
+  const [root, , area] = relative(src, file).split(sep)
+  if (root !== 'features') return root
+  return ['main', 'preload', 'renderer', 'shared'].includes(area) ? area : 'features'
+}
+
+function dependencyOf(specifier, from) {
+  const path = specifier.split(/[?#]/)[0]
+  if (path.startsWith('@/')) return layerOf(resolve(src, 'renderer/src', path.slice(2)))
+  if (path.startsWith('.') || path.startsWith('/')) return layerOf(resolve(dirname(from), path))
+  if (path.startsWith('node:') || isBuiltin(path)) return 'node'
+  if (/^react(-dom)?(\/|$)/.test(path)) return 'react'
+  if (/^electron(\/|$)/.test(path)) return 'electron'
+  return 'package'
+}
+
+const forbidden = {
+  providers: ['electron', 'react', 'features', 'main', 'preload', 'renderer', 'shared'],
+  shared: ['node', 'electron', 'main', 'preload', 'renderer', 'providers'],
+  renderer: ['node', 'electron', 'main', 'preload', 'providers'],
+  preload: ['main', 'renderer', 'providers']
+}
+
+const importBoundaries = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: { invalid: '{{layer}} cannot import {{name}}. See docs/rules/project-structure.md.' }
+  },
+  create(context) {
+    const layer = layerOf(context.filename)
+    const blocked = forbidden[layer]
+    if (!blocked) return {}
+    function check(node) {
+      const name = node?.type === 'TemplateLiteral' && node.expressions.length === 0
+        ? node.quasis[0].value.cooked
+        : node?.value
+      if (typeof name === 'string' && blocked.includes(dependencyOf(name, context.filename))) {
+        context.report({ node, messageId: 'invalid', data: { layer, name } })
+      }
+    }
+    return {
+      'ImportDeclaration, ExportAllDeclaration, ExportNamedDeclaration, ImportExpression': (node) => check(node.source),
+      'CallExpression[callee.name="require"]': (node) => check(node.arguments[0]),
+      TSExternalModuleReference: (node) => check(node.expression),
+      TSImportType: (node) => check(node.source ?? node.argument)
+    }
+  }
+}
+
 export default defineConfig(
   { ignores: ['**/node_modules', '**/dist', '**/out'] },
   {
@@ -66,8 +120,12 @@ export default defineConfig(
   { files: ['**/*.html'], plugins: { html }, language: 'html/html' },
   {
     files: ['{src,tests}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,html}'],
-    plugins: { project: { rules: { 'no-comment': noComment } } },
+    plugins: { project: { rules: { 'no-comment': noComment, 'import-boundaries': importBoundaries } } },
     rules: { 'project/no-comment': 'error' }
+  },
+  {
+    files: ['src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    rules: { 'project/import-boundaries': 'error' }
   },
   {
     files: ['src/renderer/src/components/ui/reui/data-grid/*.tsx'],
