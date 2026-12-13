@@ -12,6 +12,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck:tests": "tsc --noEmit -p tsconfig.test.json --composite false",
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web && pnpm typecheck:tests",
+    "verify": "node --experimental-strip-types tests/support/verify.mts",
     "check": "pnpm lint && pnpm format:check && pnpm test:unit && pnpm build && pnpm test:smoke",
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
