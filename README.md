@@ -11,7 +11,7 @@ pnpm install
 pnpm dev
 ```
 
-首次安装需要下载 Electron。
+首次安装需要下载 Electron。用合成数据开发可运行 `pnpm dev:fixture`，其他场景见[开发窗口验收](docs/rules/mcp-testing.md#合成数据)。
 
 ## 验证
 
@@ -21,8 +21,6 @@ pnpm dev
 
 ```sh
 pnpm check
-pnpm build
-pnpm start
 ```
 
 ## 打包

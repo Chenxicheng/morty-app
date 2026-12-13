@@ -1,56 +1,40 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { app } from 'electron'
+import { isolateProfile, runSmoke } from './support/electron.mts'
 
-const profile = mkdtempSync(join(tmpdir(), 'morty-smoke-'))
-app.setPath('userData', profile)
-app.setPath('home', profile)
-app.once('quit', () => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }))
-
-const timeout = setTimeout(() => {
-  console.error('Electron smoke test timed out')
-  app.exit(1)
-}, 15000)
-
-app.on('browser-window-created', (_, window) => {
-  const errors = []
-  window.webContents.on('preload-error', (_, path, error) => errors.push(`${path}: ${error}`))
-  window.webContents.on('console-message', (details) => {
-    if (details.level === 'error') errors.push(details.message)
-  })
-  window.webContents.once('did-finish-load', async () => {
-    try {
-      if (process.env['ELECTRON_RENDERER_URL']) {
-        const reload = new Promise((resolve, reject) => {
-          window.webContents.once('will-navigate', (event) => {
-            if (event.defaultPrevented) reject(new Error('The dev renderer reload was blocked'))
-          })
-          window.webContents.once('did-finish-load', resolve)
+const errors = []
+await runSmoke(
+  isolateProfile(),
+  async ({ window, read }) => {
+    if (process.env['ELECTRON_RENDERER_URL']) {
+      const reload = new Promise((resolve, reject) => {
+        window.webContents.once('will-navigate', (event) => {
+          if (event.defaultPrevented) reject(new Error('The dev renderer reload was blocked'))
         })
-        await Promise.all([
-          reload,
-          window.webContents.executeJavaScript('setTimeout(() => location.reload(), 0)')
-        ])
-      }
+        window.webContents.once('did-finish-load', () => resolve(undefined))
+      })
+      await Promise.all([reload, read('setTimeout(() => location.reload(), 0)')])
+    }
 
-      const preferences = window.webContents.getLastWebPreferences()
-      assert.equal(preferences.sandbox, true)
-      assert.equal(preferences.contextIsolation, true)
-      assert.equal(preferences.nodeIntegration, false)
-      assert.deepEqual(window.getMinimumSize(), [1024, 640])
-      const page = await window.webContents.executeJavaScript(`({
+    const contents = window.webContents
+    assert.ok(
+      'getLastWebPreferences' in contents && typeof contents.getLastWebPreferences === 'function'
+    )
+    const preferences = contents.getLastWebPreferences()
+    assert.equal(preferences.sandbox, true)
+    assert.equal(preferences.contextIsolation, true)
+    assert.equal(preferences.nodeIntegration, false)
+    assert.deepEqual(window.getMinimumSize(), [1024, 640])
+    const page = await read(`({
         title: document.title,
         require: typeof window.require,
         ipc: typeof window.electron
       })`)
-      assert.deepEqual(page, {
-        title: 'morty',
-        require: 'undefined',
-        ipc: 'undefined'
-      })
-      const layout = await window.webContents.executeJavaScript(`(async () => {
+    assert.deepEqual(page, {
+      title: 'morty',
+      require: 'undefined',
+      ipc: 'undefined'
+    })
+    const layout = await read(`(async () => {
         const nav = document.querySelector('[data-slot="sidebar"][aria-label="主导航"]')
         const main = document.querySelector('[data-slot="sidebar-inset"]')
         const header = document.querySelector('header')
@@ -131,46 +115,46 @@ app.on('browser-window-created', (_, window) => {
           width: nav.getBoundingClientRect().width
         }
       })()`)
-      assert.deepEqual(layout, {
-        initialHeading: '概览',
-        initialCurrent: 'page',
-        initialWidth: 48,
-        brand: false,
-        railBorder: '0px',
-        labels: ['概览', '会话'],
-        menuHeight: 32,
-        menuInsets: [8, 8],
-        sessionsHidden: false,
-        iconWidth: 16,
-        topBar: true,
-        topBarHeight: true,
-        topBarBorder: '0px',
-        appMark: 'A',
-        appMarkBackground: 'rgba(0, 0, 0, 0)',
-        appIconAligned: true,
-        workspaceMeetsTopBar: true,
-        workspaceFillsRow: true,
-        workspaceCorners: ['12px', '0px', '0px', '0px'],
-        workspaceBorder: '1px',
-        nativeControls: true,
-        headingFits: true,
-        headingCentered: true,
-        controlsVisuallyCentered: true,
-        dragRegion: 'drag',
-        breadcrumb: '概览',
-        titleFontSize: '13px',
-        focused: true,
-        tooltip: '概览',
-        shortcutAllowed: true,
-        heading: '概览',
-        current: 'page',
-        officialActiveStyle: true,
-        previousCurrent: null,
-        width: 48
-      })
-      window.setSize(1024, 640)
-      window.webContents.setZoomFactor(4)
-      const zoomedLayout = await window.webContents.executeJavaScript(`(async () => {
+    assert.deepEqual(layout, {
+      initialHeading: '概览',
+      initialCurrent: 'page',
+      initialWidth: 48,
+      brand: false,
+      railBorder: '0px',
+      labels: ['概览', '会话'],
+      menuHeight: 32,
+      menuInsets: [8, 8],
+      sessionsHidden: false,
+      iconWidth: 16,
+      topBar: true,
+      topBarHeight: true,
+      topBarBorder: '0px',
+      appMark: 'A',
+      appMarkBackground: 'rgba(0, 0, 0, 0)',
+      appIconAligned: true,
+      workspaceMeetsTopBar: true,
+      workspaceFillsRow: true,
+      workspaceCorners: ['12px', '0px', '0px', '0px'],
+      workspaceBorder: '1px',
+      nativeControls: true,
+      headingFits: true,
+      headingCentered: true,
+      controlsVisuallyCentered: true,
+      dragRegion: 'drag',
+      breadcrumb: '概览',
+      titleFontSize: '13px',
+      focused: true,
+      tooltip: '概览',
+      shortcutAllowed: true,
+      heading: '概览',
+      current: 'page',
+      officialActiveStyle: true,
+      previousCurrent: null,
+      width: 48
+    })
+    window.setSize(1024, 640)
+    window.webContents.setZoomFactor(4)
+    const zoomedLayout = await read(`(async () => {
         const narrow = matchMedia('(max-width: 767px)')
         if (!narrow.matches) {
           await new Promise((resolve) => narrow.addEventListener('change', resolve, { once: true }))
@@ -187,15 +171,15 @@ app.on('browser-window-created', (_, window) => {
           overflow: document.documentElement.scrollWidth > innerWidth
         }
       })()`)
-      window.webContents.setZoomFactor(1)
-      assert.deepEqual(zoomedLayout, {
-        railWidth: 48,
-        iconCentered: true,
-        workspaceVisible: true,
-        titlebarFits: true,
-        overflow: false
-      })
-      const theme = await window.webContents.executeJavaScript(`(async () => {
+    window.webContents.setZoomFactor(1)
+    assert.deepEqual(zoomedLayout, {
+      railWidth: 48,
+      iconCentered: true,
+      workspaceVisible: true,
+      titlebarFits: true,
+      overflow: false
+    })
+    const theme = await read(`(async () => {
         const fonts = await document.fonts.load('16px "Geist Variable"')
         const selected = document.querySelector('[data-slot="sidebar-menu-button"][data-active]')
         const light = getComputedStyle(document.body).backgroundColor
@@ -216,25 +200,23 @@ app.on('browser-window-created', (_, window) => {
           fontLoaded: fonts.length > 0 && fonts.every(font => font.status === 'loaded')
         }
       })()`)
-      assert.deepEqual(theme, {
-        light: 'rgb(255, 255, 255)',
-        dark: 'rgb(18, 18, 18)',
-        selectedLight: 'rgba(0, 0, 0, 0.05)',
-        selectedDark: 'rgba(255, 255, 255, 0.1)',
-        appMarkChangesWithTheme: true,
-        fontLoaded: true
-      })
-      assert.deepEqual(errors, [])
-      console.log(
-        'Electron smoke test passed: desktop layout, themes, font, window limits, isolation'
-      )
-      clearTimeout(timeout)
-      app.exit(0)
-    } catch (error) {
-      console.error(error)
-      app.exit(1)
-    }
-  })
-})
-
-await import('../out/main/index.js')
+    assert.deepEqual(theme, {
+      light: 'rgb(255, 255, 255)',
+      dark: 'rgb(18, 18, 18)',
+      selectedLight: 'rgba(0, 0, 0, 0.05)',
+      selectedDark: 'rgba(255, 255, 255, 0.1)',
+      appMarkChangesWithTheme: true,
+      fontLoaded: true
+    })
+    assert.deepEqual(errors, [])
+    console.log(
+      'Electron smoke test passed: desktop layout, themes, font, window limits, isolation'
+    )
+  },
+  (window) => {
+    window.webContents.on('preload-error', (_, path, error) => errors.push(`${path}: ${error}`))
+    window.webContents.on('console-message', (details) => {
+      if (details.level === 'error') errors.push(details.message)
+    })
+  }
+)
