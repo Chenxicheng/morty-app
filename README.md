@@ -1,6 +1,10 @@
 # Morty
 
-Morty 桌面应用，目前处于框架搭建阶段。
+Morty 是一款在本地查看 AiPro 用量和会话记录的桌面应用。
+
+在「会话」列表展开一行，点击「会话详情」即可阅读完整记录。使用 ⌘F 或 Ctrl+F 查找问答、工具和 Skill，点击子任务在右侧查看执行过程。
+
+会话内容只在本机读取，工具参数、输出和代码按原文展示。分享屏幕、截图或复制内容前，请检查其中是否包含敏感信息。
 
 ## 开发
 
@@ -32,7 +36,7 @@ pnpm build:win
 
 产物位置和目标架构见[打包配置](electron-builder.yml)。内部验收包可能触发系统的未知开发者提示；跨平台打包后仍需在目标系统验收安装和启动。
 
-Windows 安装包建议在 Windows x64 构建。本机 Apple Silicon 已生成 `dist/win-unpacked/`，但 electron-builder 下载的 Intel 版 `makensis` 无法运行（系统错误 `-86`），尚未生成 NSIS 安装器。
+Windows 安装包建议在 Windows x64 构建。推送版本标签后，[安装包构建流程](.github/workflows/release-build.yml)分别在 macOS 和 Windows 上构建并保存产物。发布 Release 是独立操作。
 
 ## UI 基础
 
@@ -42,7 +46,7 @@ Windows 安装包建议在 Windows x64 构建。本机 Apple Silicon 已生成 `
 pnpm exec shadcn add button
 ```
 
-ReUI、Trace、查询缓存、数据校验和 Markdown 渲染随业务阶段引入。
+会话详情的组件分工、统计口径与交互验收见[设计文档](docs/session-detail-research.md)。
 
 ## 来源与范围
 
