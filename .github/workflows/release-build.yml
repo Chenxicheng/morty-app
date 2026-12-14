@@ -1,0 +1,37 @@
+name: Release installers
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            target: mac
+            installer: dist/morty-*-arm64.dmg
+          - runner: windows-latest
+            target: win
+            installer: dist/morty-*-x64-setup.exe
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node -e "require('node:assert/strict').equal('v' + require('./package.json').version, process.env.GITHUB_REF_NAME)"
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: morty-${{ matrix.target }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error
+          compression-level: 0
