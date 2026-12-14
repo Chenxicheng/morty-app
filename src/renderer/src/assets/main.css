@@ -254,3 +254,13 @@
 .app-shell [data-collapsible='icon'] [data-sidebar='menu-button'] svg {
   @apply size-4;
 }
+
+::highlight(session-matches) {
+  background-color: var(--warning-muted);
+  color: var(--warning);
+}
+
+::highlight(current-match) {
+  background-color: var(--link);
+  color: var(--background);
+}

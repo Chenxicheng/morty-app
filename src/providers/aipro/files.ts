@@ -5,7 +5,7 @@ export class InvalidUsagePath extends Error {}
 export class MissingSessions extends Error {}
 export type Files<T> = Map<string, { stamp: string; value: T }>
 
-async function readFile<T>(
+export async function readFile<T>(
   path: string,
   previous: Files<T>,
   parse: (handle: FileHandle, path: string) => Promise<T>

@@ -1,3 +1,5 @@
+import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { compact, format, durationLabel } from '../../usage/renderer/format'
@@ -19,10 +21,14 @@ const exact = new Intl.DateTimeFormat('zh-CN', {
 
 export function SessionItem({
   row,
+  entry,
   open,
+  onOpenSession,
   onOpenChange
 }: {
+  entry: React.RefObject<HTMLButtonElement | null>
   row: SessionRow
+  onOpenSession: (id: string) => void
   open: boolean
   onOpenChange: (next: boolean) => void
 }): React.JSX.Element {
@@ -66,9 +72,19 @@ export function SessionItem({
           />
         </CollapsibleTrigger>
         <CollapsibleContent className="px-4 py-3 text-xs">
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <h3 className="min-w-0 text-sm font-medium wrap-anywhere">{row.title}</h3>
+            <Button
+              variant="outline"
+              size="sm"
+              ref={open ? entry : undefined}
+              onClick={() => onOpenSession(row.id)}
+            >
+              会话详情
+            </Button>
+          </div>
           {detail ? (
             <div className="space-y-2 wrap-anywhere">
-              <h3 className="text-sm font-medium">{row.title}</h3>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground">
                 <span>会话 ID {row.id}</span>
                 <span>项目 {detail.directory ?? '未知'}</span>
@@ -116,7 +132,15 @@ export function SessionItem({
               </div>
             </div>
           ) : (
-            <span role="status">正在读取统计明细…</span>
+            <div
+              role="status"
+              aria-label="正在读取统计明细"
+              className="space-y-2 [&_*]:motion-reduce:animate-none"
+            >
+              <Skeleton className="h-3 w-2/3" />
+              <Skeleton className="h-3 w-4/5" />
+              <Skeleton className="h-14" />
+            </div>
           )}
         </CollapsibleContent>
       </Collapsible>

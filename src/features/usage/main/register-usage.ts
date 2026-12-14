@@ -4,8 +4,9 @@ import { z } from 'zod'
 import { createAiproProvider, InvalidUsage, type Snapshot } from '../../../providers/aipro/provider'
 import { InvalidUsagePath, MissingSessions } from '../../../providers/aipro/files'
 import { makeReport } from '../../token-overview/main/report'
+import { sessionDetail, toolOutput } from '../../sessions/main/detail'
 import { sessionsReport } from '../../sessions/main/report'
-import { channels, type RefreshResult } from '../shared/api'
+import { channels, type DetailResult, type RefreshResult } from '../shared/api'
 import { periods, type Filters } from '../shared/usage'
 import { localDay, selectUsage, type Scope } from './scope'
 
@@ -49,6 +50,43 @@ export function registerUsage(isTrustedSender: (event: IpcMainInvokeEvent) => bo
   handle(channels.overview, z.tuple([filters]), (options) => makeReport(scope(options)))
   handle(channels.sessions, z.tuple([filters, sessionQuery]), (options, query) =>
     sessionsReport(scope(options), query, snapshot?.metadataIssues, snapshot?.revision)
+  )
+  const id = z.string().min(1).max(512)
+  const revision = z.string().length(64)
+  handle(
+    channels.detail,
+    z.tuple([z.strictObject({ id, excludeCache: z.boolean(), previous: revision.optional() })]),
+    async (query): Promise<DetailResult> => {
+      try {
+        const history = await load.history(query.id, query.previous)
+        if (history === null) return { status: 'missing' }
+        if (!history) return { status: 'unchanged' }
+        return { status: 'ok', detail: sessionDetail(history, query.excludeCache) }
+      } catch (error) {
+        console.warn(
+          'AiPro session detail:',
+          error instanceof InvalidUsage
+            ? 'invalid log'
+            : error instanceof InvalidUsagePath
+              ? 'invalid path'
+              : 'read failed'
+        )
+        return { status: 'error' }
+      }
+    }
+  )
+  handle(
+    channels.output,
+    z.tuple([z.strictObject({ id, callId: id, taskId: id.optional(), revision })]),
+    async (query) => {
+      const history = await load.history(query.id).catch(() => {
+        console.warn('AiPro tool output: read failed')
+        return null
+      })
+      return history?.revision === query.revision
+        ? toolOutput(history, query.callId, query.taskId)
+        : null
+    }
   )
   handle(channels.refresh, z.tuple([]), async (): Promise<RefreshResult> => {
     try {

@@ -2,25 +2,12 @@ import type { FileHandle } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { readTree, type Files, MissingSessions } from './files'
+import { readTree, readFile, type Files, MissingSessions } from './files'
+import { readEvents, InvalidUsage, reply, timestamp } from './events'
+import { readHistory, type History } from './history'
+import { createHash } from 'node:crypto'
+export { InvalidUsage } from './events'
 
-const count = z.number().int().nonnegative()
-const timestamp = z.number().int().min(0).max(253402300799999)
-const reply = z.object({
-  id: z.string(),
-  sessionId: z.string(),
-  modelId: z.string(),
-  taskId: z.string().optional(),
-  time: z.object({ created: timestamp, completed: timestamp.nullish() }),
-  finish: z.string().nullish(),
-  error: z.unknown().transform(Boolean).default(false),
-  tokens: z.object({
-    input: count,
-    output: count,
-    reasoning: count,
-    cache: z.object({ read: count, write: count })
-  })
-})
 const eventSchema = z.object({ type: z.string(), message: z.unknown().optional() })
 const header = z.object({
   sessionId: z.string(),
@@ -29,7 +16,6 @@ const header = z.object({
 })
 const link = z.object({ taskId: z.string(), fileId: z.string() })
 
-export class InvalidUsage extends Error {}
 export type Step = {
   model: string
   created: number
@@ -98,44 +84,25 @@ async function summarizeFile(handle: FileHandle, path: string): Promise<Log> {
     return record
   }
   const latest = new Map<string, z.infer<typeof reply>>()
-  let lineNumber = 0
-  const name = basename(path)
-  const diagnosticName = /^[a-f0-9-]{36}\.jsonl$/i.test(name) ? name : 'session.jsonl'
-  function consume(line: string, trailing: boolean): void {
-    lineNumber++
-    if (!line.trim()) return
-    let value: unknown
-    try {
-      value = JSON.parse(line)
-    } catch (error) {
-      if (trailing && error instanceof SyntaxError) {
-        const position = / at position (\d+) \(line \d+ column \d+\)$/.exec(error.message)
-        if (
-          error.message === 'Unexpected end of JSON input' ||
-          Number(position?.[1]) === line.length
-        )
-          return
-      }
-      throw new InvalidUsage(diagnosticName + ' line ' + lineNumber)
-    }
+  await readEvents(handle, path, (value, location) => {
     const event = eventSchema.safeParse(value)
-    if (!event.success) throw new InvalidUsage(diagnosticName + ' line ' + lineNumber)
+    if (!event.success) throw new InvalidUsage(location)
     if (event.data.type === 'session') {
       const parsed = header.safeParse(value)
-      if (!parsed.success) throw new InvalidUsage(diagnosticName + ' line ' + lineNumber)
+      if (!parsed.success) throw new InvalidUsage(location)
       fileHeader = parsed.data
       return
     }
     if (event.data.type === 'agent-history.link' && fileHeader) {
       const parsed = link.safeParse(value)
-      if (!parsed.success) throw new InvalidUsage(diagnosticName + ' line ' + lineNumber)
+      if (!parsed.success) throw new InvalidUsage(location)
       links.set(JSON.stringify([fileHeader.sessionId, parsed.data.taskId]), parsed.data.fileId)
       return
     }
     if (event.data.type !== 'message.put') return
     const m = event.data.message
     if (!m || typeof m !== 'object' || !('role' in m) || typeof m.role !== 'string')
-      throw new InvalidUsage(diagnosticName + ' line ' + lineNumber)
+      throw new InvalidUsage(location)
     if (m.role === 'user') {
       const input = user.safeParse(m)
       if (input.success) session(input.data.sessionId, input.data.time.created, !!input.data.taskId)
@@ -143,17 +110,9 @@ async function summarizeFile(handle: FileHandle, path: string): Promise<Log> {
     }
     if (m.role !== 'assistant') return
     const parsed = reply.safeParse(m)
-    if (!parsed.success) throw new InvalidUsage(diagnosticName + ' line ' + lineNumber)
+    if (!parsed.success) throw new InvalidUsage(location)
     latest.set(JSON.stringify([parsed.data.sessionId, parsed.data.id]), parsed.data)
-  }
-  let tail = ''
-  for await (const chunk of handle.createReadStream({ encoding: 'utf8' })) {
-    const lines = (tail + chunk).split('\n')
-    tail = lines.pop()!
-    for (const line of lines) consume(line, false)
-  }
-  consume(tail, true)
-
+  })
   for (const m of latest.values()) {
     const { input, output, reasoning, cache } = m.tokens
     session(m.sessionId, m.time.created, !!m.taskId).steps.push({
@@ -172,6 +131,20 @@ async function summarizeFile(handle: FileHandle, path: string): Promise<Log> {
   return { records: log, header: fileHeader, links }
 }
 
+function currentLogs(logs: Files<Log>): Files<Log> {
+  const linked = new Map<string, string>()
+  for (const { value } of logs.values())
+    for (const [key, file] of value.links) linked.set(key, file)
+  const current = new Map(logs)
+  for (const [path, { value }] of logs) {
+    const task = value.header
+    if (!task?.taskId || !task.fileId) continue
+    const file = linked.get(JSON.stringify([task.sessionId, task.taskId]))
+    if (file && file !== task.fileId) current.delete(path)
+  }
+  return current
+}
+
 function collect(
   logs: Files<Log>,
   metadataFiles: Files<Metadata | null>,
@@ -180,17 +153,9 @@ function collect(
   const added = new Map(previous.sessions.map((session) => [session.id, session.addedRevision]))
   const byId = new Map<string, Metadata>()
   for (const { value } of metadataFiles.values()) if (value) byId.set(value.id, value)
-  const linked = new Map<string, string>()
-  for (const { value } of logs.values())
-    for (const [key, file] of value.links) linked.set(key, file)
   const sessions = new Map<string, SourceSession>()
   const mainStarts = new Map<string, number>()
   for (const { value } of logs.values()) {
-    const task = value.header
-    if (task?.taskId && task.fileId) {
-      const current = linked.get(JSON.stringify([task.sessionId, task.taskId]))
-      if (current && task.fileId !== current) continue
-    }
     for (const [id, log] of value.records) {
       const meta = byId.get(id)
       const item = sessions.get(id) ?? {
@@ -217,8 +182,12 @@ function unchanged<T>(next: Files<T>, previous: Files<T>): boolean {
   return true
 }
 
-export function createAiproProvider(root: string, metadataRoot?: string): () => Promise<Snapshot> {
+type Provider = (() => Promise<Snapshot>) & {
+  history: (id: string, previous?: string) => Promise<History | null | undefined>
+}
+export function createAiproProvider(root: string, metadataRoot?: string): Provider {
   let logs: Files<Log> = new Map()
+  let active: Files<Log> = new Map()
   let meta: Files<Metadata | null> = new Map()
   let snapshot: Snapshot = { revision: 0, sessions: [], metadataIssues: 0 }
   let pending: Promise<Snapshot> | undefined
@@ -241,7 +210,8 @@ export function createAiproProvider(root: string, metadataRoot?: string): () => 
       metadataIssues === snapshot.metadataIssues
     )
       return snapshot
-    const sessions = collect(next, nextMeta, snapshot)
+    active = currentLogs(next)
+    const sessions = collect(active, nextMeta, snapshot)
     logs = next
     meta = nextMeta
     if (
@@ -252,8 +222,25 @@ export function createAiproProvider(root: string, metadataRoot?: string): () => 
       snapshot = { revision: snapshot.revision + 1, sessions, metadataIssues }
     return snapshot
   }
-  return () =>
+  async function history(id: string, previous?: string): Promise<History | null | undefined> {
+    const files = [...active].filter(
+      ([, file]) => file.value.records.has(id) || file.value.header?.sessionId === id
+    )
+    if (!files.length) return null
+    const stamps = files.map(([path, f]) => [path, f.stamp])
+    const revision = (): string => createHash('sha256').update(JSON.stringify(stamps)).digest('hex')
+    if (previous && previous === revision()) return undefined
+    const threads: History['threads'] = []
+    for (const [path] of files) {
+      const file = await readFile(path, new Map(), (handle) => readHistory(handle, path, id))
+      stamps[threads.length][1] = file.stamp
+      threads.push(file.value)
+    }
+    return { revision: revision(), threads }
+  }
+  const load = (): Promise<Snapshot> =>
     (pending ??= scan().finally(() => {
       pending = undefined
     }))
+  return Object.assign(load, { history })
 }

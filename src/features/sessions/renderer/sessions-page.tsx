@@ -14,7 +14,15 @@ function keyOf({ id, created }: SessionKey): SessionKey {
   return { id, created }
 }
 
-export default function SessionsPage({ visible }: { visible: boolean }): React.JSX.Element {
+export default function SessionsPage({
+  visible,
+  reading,
+  onOpenSession
+}: {
+  visible: boolean
+  reading: boolean
+  onOpenSession: (id: string) => void
+}): React.JSX.Element {
   const {
     filters: { period },
     selectCacheMode
@@ -29,6 +37,13 @@ export default function SessionsPage({ visible }: { visible: boolean }): React.J
     undefined
   )
   const turn = useRef(false)
+  const entry = useRef<HTMLButtonElement>(null)
+  const wasReading = useRef(false)
+  useLayoutEffect(() => {
+    if (wasReading.current && !reading)
+      (entry.current ?? list.current)?.focus({ preventScroll: true })
+    wasReading.current = reading
+  }, [reading])
   if (previousPeriod !== period) {
     setPreviousPeriod(period)
     setExpanded(undefined)
@@ -52,7 +67,7 @@ export default function SessionsPage({ visible }: { visible: boolean }): React.J
     },
     [search, expanded, position]
   )
-  const { report, retryQuery } = useReport(visible, query)
+  const { report, retryQuery } = useReport(visible && !reading, query)
   useLayoutEffect(() => {
     if (!report) return
     const first = report.rows[0]
@@ -87,7 +102,7 @@ export default function SessionsPage({ visible }: { visible: boolean }): React.J
   const showList = report && (report.sessions > 0 || search.length > 0)
   return (
     <div ref={scroller} className="h-full overflow-auto">
-      {visible && (
+      {(visible || reading) && (
         <UsageLayout
           className="usage-sessions @container/sessions"
           report={report}
@@ -144,6 +159,8 @@ export default function SessionsPage({ visible }: { visible: boolean }): React.J
                         {report.rows.map((row) => (
                           <SessionItem
                             row={row}
+                            entry={entry}
+                            onOpenSession={onOpenSession}
                             key={row.id}
                             open={expanded === row.id}
                             onOpenChange={(open) => setExpanded(open ? row.id : undefined)}

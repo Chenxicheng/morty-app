@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { SessionSkeleton } from '../../features/sessions/renderer/session-skeleton'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,12 +19,16 @@ import {
   SidebarMenuItem,
   SidebarProvider
 } from '@/components/ui/sidebar'
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { UsageState } from '@/components/business/usage-layout'
 import { navigation } from './navigation'
 
+const DetailPage = lazy(() => import('../../features/sessions/renderer/detail-page'))
+
 function App(): React.JSX.Element {
   const [activeId, setActiveId] = useState<(typeof navigation)[number]['id']>(navigation[0].id)
+  const [sessionId, setSessionId] = useState<string>()
+  const reading = activeId === 'sessions' && sessionId !== undefined
   const activeSection = navigation.find((section) => section.id === activeId)!
 
   return (
@@ -35,12 +42,46 @@ function App(): React.JSX.Element {
           >
             A
           </span>
-          <Breadcrumb aria-label="当前位置">
+          {reading && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    className="[app-region:no-drag]"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="返回会话列表"
+                    onClick={() => setSessionId(undefined)}
+                  />
+                }
+              >
+                <ArrowLeft />
+              </TooltipTrigger>
+              <TooltipContent>返回会话列表</TooltipContent>
+            </Tooltip>
+          )}
+          <Breadcrumb className="min-w-0" aria-label="当前位置">
             <BreadcrumbList>
-              <BreadcrumbItem>
-                <h1 id="workspace-title">
+              <BreadcrumbItem className="min-w-0 max-w-full">
+                <h1 id="workspace-title" className="min-w-0">
                   <BreadcrumbPage className="text-[0.8125rem] font-medium">
-                    {activeSection.title}
+                    {reading ? (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <span
+                              tabIndex={0}
+                              className="block max-w-[65vw] truncate [app-region:no-drag]"
+                            />
+                          }
+                        >
+                          会话-{sessionId}
+                        </TooltipTrigger>
+                        <TooltipContent>{sessionId}</TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      activeSection.title
+                    )}
                   </BreadcrumbPage>
                 </h1>
               </BreadcrumbItem>
@@ -87,10 +128,21 @@ function App(): React.JSX.Element {
           >
             <UsageState>
               {navigation.map(({ id, page: Page }) => (
-                <div key={id} hidden={activeId !== id} className="h-full overflow-auto">
-                  <Page visible={activeId === id} />
+                <div key={id} hidden={activeId !== id || reading} className="h-full overflow-auto">
+                  <Page
+                    visible={activeId === id}
+                    reading={sessionId !== undefined}
+                    onOpenSession={setSessionId}
+                  />
                 </div>
               ))}
+              {sessionId !== undefined && (
+                <div className="h-full" hidden={!reading}>
+                  <Suspense fallback={<SessionSkeleton />}>
+                    <DetailPage id={sessionId} visible={reading} />
+                  </Suspense>
+                </div>
+              )}
             </UsageState>
           </SidebarInset>
         </div>

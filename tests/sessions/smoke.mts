@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isolateProfile, runSmoke } from '../support/electron.mts'
 
@@ -38,12 +38,164 @@ async function add(i: number): Promise<void> {
   )
 }
 for (let i = 1; i <= 41; i++) await add(i)
+const demo = join(logs, 'session-21.jsonl')
+const sessionId = 'session-21'
+const part = (id: string, messageId: string, fields: object): object => ({
+  type: 'part.put',
+  part: { id, messageId, sessionId, ...fields }
+})
+const prompt = {
+  type: 'message.put',
+  message: { role: 'user', sessionId, id: 'q', time: { created: now } }
+}
+const answer = {
+  type: 'message.put',
+  message: {
+    role: 'assistant',
+    sessionId,
+    id: 'step',
+    parentId: 'q',
+    modelId: 'model-1',
+    time: { created: now - 21 * 60000, completed: now - 21 * 60000 + 5000 },
+    tokens: { input: 1000, output: 100, reasoning: 20, cache: { read: 500, write: 0 } },
+    finish: 'stop'
+  }
+}
+const snippet = "  SELECT order_id, created_at\n\n  FROM orders WHERE status = 'paid';\n"
+const replyText = [
+  '**最终答复**',
+  '',
+  '`inline`',
+  '',
+  '```sql',
+  snippet + '```',
+  '',
+  '```UnknownLang',
+  '  keep <tags>',
+  '```',
+  '',
+  '```',
+  '  raw value',
+  '```',
+  '',
+  '~~~xml\r\n  <tag />\r\n~~~',
+  '',
+  '```',
+  '',
+  '```',
+  '',
+  '```ts',
+  '  const partial = 1'
+].join('\n')
+const events = [
+  { type: 'session', sessionId },
+  prompt,
+  part('u', 'q', { type: 'text', text: '**原始提问**' }),
+  answer,
+  part('s', 'step', {
+    type: 'tool',
+    callId: 'skill',
+    tool: 'Skill',
+    state: { status: 'completed', input: { name: 'review' }, output: '1\n2\n3\n4\n5\n6\n完整结果' }
+  }),
+  ...['mcp__Docs__search_api', 'mcp__Docs__search_api', 'mcp__Local__search_api'].map((tool, i) =>
+    part('mcp-' + i, 'step', {
+      type: 'tool',
+      callId: 'mcp-' + i,
+      tool,
+      state: { status: 'completed', input: { query: 'orders' }, output: 'ok' }
+    })
+  ),
+  part('edit', 'step', {
+    type: 'tool',
+    callId: 'edit',
+    tool: 'Edit',
+    state: {
+      status: 'completed',
+      input: { path: 'test.ts' },
+      output: 'updated',
+      metadata: {
+        display: {
+          result: {
+            path: 'test.ts',
+            patch: '--- a/test.ts\n+++ b/test.ts\n@@ -1 +1 @@\n-before\n+after\n'
+          }
+        }
+      }
+    }
+  }),
+  part('rejected', 'step', {
+    type: 'tool',
+    tool: 'Write',
+    callId: 'rejected',
+    state: {
+      status: 'error',
+      input: {},
+      error: '未写入',
+      metadata: {
+        display: {
+          result: {
+            path: 'demo.ts',
+            patch: '--- a/demo.ts\n+++ b/demo.ts\n@@ -1 +1 @@\n-prev\n+next\n'
+          }
+        }
+      }
+    }
+  }),
+  part('task', 'step', {
+    type: 'tool',
+    callId: 'sub',
+    tool: 'Agent',
+    state: { status: 'completed', input: {} }
+  }),
+  { type: 'agent-history.link', fileId: 'current', taskId: 'job' },
+  {
+    type: 'agent-run.put',
+    run: { id: 'job', parentCallId: 'sub', sessionId, status: 'completed', description: '分页审查' }
+  },
+  part('a', 'step', { type: 'text', text: replyText })
+]
+const taskEvents = [
+  { type: 'session', sessionId, taskId: 'job', fileId: 'current' },
+  prompt,
+  part('u', 'q', { type: 'text', text: '子任务指令' }),
+  {
+    ...answer,
+    message: {
+      ...answer.message,
+      modelId: 'child-model',
+      tokens: {
+        ...answer.message.tokens,
+        input: 0,
+        output: 0,
+        reasoning: 0,
+        cache: { read: 0, write: 0 }
+      }
+    }
+  },
+  part('a', 'step', { type: 'text', text: '子任务结果' })
+]
+await writeFile(
+  join(logs, 'child.jsonl'),
+  taskEvents.map((e) => JSON.stringify(e)).join('\n') + '\n'
+)
+await writeFile(demo, events.map((e) => JSON.stringify(e)).join('\n') + '\n')
 await runSmoke(
   profile,
   async ({ window, read, click, key, waitFor, button }) => {
     const first = "document.querySelector('[aria-label=会话列表] li button')"
     const count = "document.querySelector('[aria-label=会话摘要] dd')?.textContent"
     await waitFor("document.querySelector('.usage-overview dd')?.title==='45,100'")
+    const detailRequest = "window.usage.detail({id:'session-21',excludeCache:false})"
+    assert.equal(await read(detailRequest + '.then(r=>r.detail.turns[0].answer)'), replyText)
+    assert.match(
+      String(
+        await read(
+          "window.usage.detail({id:'session-21',path:'bad',excludeCache:false}).catch(e=>e.message)"
+        )
+      ),
+      /Invalid usage request/
+    )
     await click('会话')
     await waitFor(count + "==='41'")
     assert.equal(await read("document.querySelectorAll('[aria-label=会话列表] li').length"), 20)
@@ -83,6 +235,176 @@ await runSmoke(
     key('Space')
     await waitFor("document.querySelector('main').innerText.includes('session-21')")
     await read(scroll + '.scrollTop=420')
+    const preview = await read(detailRequest)
+    let ready: () => void = () => {}
+    const delay = new Promise<void>((resolve) => {
+      ready = resolve
+    })
+    window.webContents.ipc.handleOnce('usage:detail', async () => {
+      await delay
+      return preview
+    })
+    await click('会话详情')
+    await waitFor(
+      "document.querySelectorAll('[aria-label=正在读取会话] [data-slot=skeleton]').length>=5"
+    )
+    ready()
+    await waitFor("document.querySelector('#workspace-title')?.textContent==='会话-session-21'")
+    await waitFor("document.querySelector('main strong')?.textContent==='最终答复'")
+    assert.equal(
+      await read(
+        "document.querySelector('[data-align=end]')?.textContent.includes('**原始提问**')"
+      ),
+      true
+    )
+    const blocks = "document.querySelectorAll('[aria-label=主会话] [data-slot=code-block]')"
+    await waitFor(blocks + '.length===6')
+    assert.equal(await read(blocks + "[0].querySelectorAll('code').length"), 1)
+    await waitFor(blocks + "[0].querySelectorAll('code span[style]').length>1")
+    assert.equal(
+      await read(blocks + "[1].querySelector('[data-slot=code-block-title]').textContent"),
+      'UnknownLang'
+    )
+    assert.equal(await read(blocks + "[2].querySelectorAll('code span[style]').length"), 0)
+    assert.equal(await read(blocks + "[0].querySelector('code').textContent"), snippet)
+    await read(
+      "Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async value=>{window.copiedCode=value}}});true"
+    )
+    const copy = blocks + "[0].querySelector('button')"
+    assert.equal(await read(copy + '?.textContent'), '复制代码')
+    await read(copy + '.click()')
+    await waitFor(copy + ".textContent==='已复制'")
+    assert.equal(await read('window.copiedCode'), snippet)
+    for (const [i, expected] of ['  <tag />\r\n', '\n', '  const partial = 1'].entries()) {
+      await read(blocks + '[' + (3 + i) + "].querySelector('button').click()")
+      assert.equal(await read('window.copiedCode'), expected)
+    }
+    await read(
+      "Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async()=>{throw Error('denied')}}});true"
+    )
+    await read(blocks + "[1].querySelector('button').click()")
+    await waitFor(blocks + "[1].textContent.includes('复制失败')")
+    await read('delete navigator.clipboard')
+    const steps = "document.querySelector('[data-slot=trace-collapsible-trigger]')"
+    await waitFor(steps + "?.innerText.includes('review')")
+    assert.equal(await read(steps + ".querySelectorAll('.lucide-plug').length"), 2)
+    assert.match(String(await read(steps + '.textContent')), /mcp__Docs__search_api×2/)
+    await read(steps + '.click()')
+    await waitFor("!!document.querySelector('[data-slot=diff-viewer-line][data-type=add]')")
+    assert.equal(
+      await read(
+        "document.querySelectorAll('[data-slot=trace-collapsible-content] .lucide-plug').length"
+      ),
+      3
+    )
+    const bodyStyle =
+      await read(`['[data-slot=message-header]','[data-slot=trace-collapsible-content] pre','[data-find] [data-slot=code-block-code]'].map(sel=>{
+     const style=getComputedStyle(document.querySelector(sel))
+     return [style.fontSize,style.lineHeight]
+    })`)
+    assert.deepEqual(bodyStyle, [
+      ['13px', '20px'],
+      ['14px', '22px'],
+      ['14px', '22px']
+    ])
+    assert.equal(await read("document.querySelector('main').innerText.includes('完整结果')"), false)
+    assert.equal(await read("document.querySelectorAll('[data-slot=diff-viewer]').length"), 1)
+    assert.equal(await read("document.querySelector('main').innerText.includes('未应用')"), true)
+    window.setSize(1400, 800)
+    await waitFor('window.innerWidth>=1200')
+    await waitFor('!!' + button('并排'))
+    await click('并排')
+    await waitFor("!!document.querySelector('[data-slot=diff-viewer-split-line]')")
+    window.setSize(1024, 640)
+    await waitFor("!!document.querySelector('[data-slot=diff-viewer-line]')")
+    await click('展开完整输出')
+    await waitFor("document.querySelector('main').innerText.includes('完整结果')")
+    const task = "document.querySelector('button[aria-label=分页审查]')"
+    assert.equal(await read('!!' + task), true)
+    window.focus()
+    window.webContents.focus()
+    await read(task + '.focus()')
+    await waitFor('document.hasFocus()&&document.activeElement===' + task)
+    key('Space')
+    await waitFor("document.querySelector('[role=dialog]')?.innerText.includes('子任务结果')")
+    const find =
+      "document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))"
+    await read(find)
+    await waitFor("document.activeElement?.getAttribute('aria-label')==='查找当前对话'")
+    window.webContents.insertText('子任务结果')
+    await waitFor("document.querySelector('[role=dialog] [role=status]')?.textContent==='1 / 1'")
+    key('Escape')
+    await waitFor(
+      "!!document.querySelector('[role=dialog]')&&!document.querySelector('input[aria-label=查找当前对话]')"
+    )
+    key('Escape')
+    await waitFor("!document.querySelector('[role=dialog]') && document.activeElement===" + task)
+    await read(find)
+    await waitFor("document.activeElement?.getAttribute('aria-label')==='查找当前对话'")
+    window.webContents.insertText('review')
+    await waitFor(
+      "document.querySelector('[aria-label=会话详情] [role=status]')?.textContent==='1 / 1'"
+    )
+    await read(find)
+    window.webContents.insertText('SELECT order_id')
+    const match = "Array.from(CSS.highlights.get('current-match')??[])[0]?.toString()"
+    await waitFor(match + "==='SELECT order_id'")
+    await read(find)
+    window.webContents.insertText('created_at FROM orders')
+    await waitFor(match + "==='created_at\\n\\n  FROM orders'")
+    await read(find)
+    window.webContents.insertText('mcp__Docs__search_api')
+    await waitFor(match + "==='mcp__Docs__search_api'")
+    await read(find)
+    window.webContents.insertText('复制代码')
+    await waitFor(
+      "document.querySelector('[aria-label=会话详情] [role=status]')?.textContent==='0 / 0'"
+    )
+    key('Escape')
+    await appendFile(
+      demo,
+      JSON.stringify(part('a', 'step', { type: 'text', text: '**刷新正文**' })) + '\n'
+    )
+    await read(
+      "document.querySelector('[aria-label=会话详情] button[aria-label=立即刷新]').click()"
+    )
+    await waitFor("document.querySelector('main strong')?.textContent==='刷新正文'")
+    assert.equal(
+      await read("document.querySelector('main').innerText.includes('完整结果')"),
+      true,
+      'unrelated updates must not close an expanded output'
+    )
+    const viewport = "document.querySelector('[aria-label=主会话]')"
+    await read(
+      'new Promise(resolve=>{const el=' +
+        viewport +
+        ";el.addEventListener('scroll',()=>resolve(true),{once:true});el.scrollTop=30})"
+    )
+    await waitFor(viewport + '.scrollTop===30')
+    await click('概览')
+    await waitFor("!!document.querySelector('.usage-overview dd')")
+    await click('会话')
+    await waitFor("document.querySelector('#workspace-title')?.textContent==='会话-session-21'")
+    assert.equal(await read(steps + ".getAttribute('aria-expanded')"), 'true')
+    assert.equal(await read(viewport + '.scrollTop'), 30, 'switching menus')
+    await appendFile(
+      demo,
+      JSON.stringify(
+        part('a', 'step', { type: 'text', text: '**新增内容**' + '继续阅读。'.repeat(350) })
+      ) + '\n'
+    )
+    await read(
+      "document.querySelector('[aria-label=会话详情] button[aria-label=立即刷新]').click()"
+    )
+    await waitFor("document.querySelector('main strong')?.textContent==='新增内容'")
+    assert.equal(await read(viewport + '.scrollTop'), 30)
+    await read(
+      "document.querySelector('[aria-label=会话详情] button[aria-label=查看最新]').click()"
+    )
+    await waitFor(viewport + '.scrollTop>100')
+    await read("document.querySelector('[aria-label=返回会话列表]').click()")
+    await waitFor("document.activeElement?.textContent==='会话详情'")
+    assert.equal(await read(scroll + '.scrollTop'), 420)
     await click('概览')
     await waitFor("!!document.querySelector('.usage-overview dd')")
     await click('会话')
