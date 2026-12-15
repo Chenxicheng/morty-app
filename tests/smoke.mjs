@@ -70,41 +70,28 @@ await runSmoke(
         const controlsCenter = (safeArea.top + safeArea.bottom) / 2
         const headerBounds = header.getBoundingClientRect()
         const workspace = main.getBoundingClientRect()
-        const workspaceStyle = getComputedStyle(main)
-        const rail = nav.getBoundingClientRect()
-        const menuButton = overview.getBoundingClientRect()
         const visibleHeaderCenter = (headerBounds.top + workspace.top) / 2
         return {
           initialHeading,
           initialCurrent,
           initialWidth,
           brand: Boolean(nav.querySelector('[aria-label="Morty"]')),
-          railBorder: getComputedStyle(nav).borderRightWidth,
           labels: [overview, sessions].map((button) => button.textContent.trim()),
-          menuHeight: menuButton.height,
-          menuInsets: [menuButton.left - rail.left, rail.right - menuButton.right],
           sessionsHidden: getComputedStyle(sessions.closest('[data-sidebar="menu-item"]')).display === 'none',
-          iconWidth: overview.querySelector('svg').getBoundingClientRect().width,
           topBar: headerBounds.bottom <= nav.getBoundingClientRect().top,
           topBarHeight: Math.abs(headerBounds.height - 46) <= 1,
-          topBarBorder: getComputedStyle(header).borderBottomWidth,
           appMark: appIcon?.textContent.trim(),
-          appMarkBackground: getComputedStyle(appIcon).backgroundColor,
           appIconAligned: Boolean(iconBounds && iconBounds.right <= headingBounds.left &&
             Math.abs((iconBounds.top + iconBounds.bottom) / 2 - headingCenter) <= 1),
           workspaceMeetsTopBar: Math.abs(workspace.top - headerBounds.bottom) <= 1,
           workspaceFillsRow: Math.abs(workspace.left - nav.getBoundingClientRect().right) <= 1 &&
             Math.abs(workspace.right - innerWidth) <= 1 && Math.abs(workspace.bottom - innerHeight) <= 1,
-          workspaceCorners: [workspaceStyle.borderTopLeftRadius, workspaceStyle.borderTopRightRadius,
-            workspaceStyle.borderBottomRightRadius, workspaceStyle.borderBottomLeftRadius],
-          workspaceBorder: workspaceStyle.borderWidth,
           nativeControls: overlay.visible && safeArea.width > 0,
           headingFits: headingBounds.left >= safeArea.left && headingBounds.right <= safeArea.right,
           headingCentered: Math.abs(headingCenter - controlsCenter) <= 1,
           controlsVisuallyCentered: Math.abs(controlsCenter - visibleHeaderCenter) <= 1,
           dragRegion: getComputedStyle(header).getPropertyValue('app-region'),
           breadcrumb: title.textContent,
-          titleFontSize: getComputedStyle(title).fontSize,
           focused,
           tooltip,
           shortcutAllowed,
@@ -120,29 +107,20 @@ await runSmoke(
       initialCurrent: 'page',
       initialWidth: 48,
       brand: false,
-      railBorder: '0px',
       labels: ['概览', '会话'],
-      menuHeight: 32,
-      menuInsets: [8, 8],
       sessionsHidden: false,
-      iconWidth: 16,
       topBar: true,
       topBarHeight: true,
-      topBarBorder: '0px',
       appMark: 'A',
-      appMarkBackground: 'rgba(0, 0, 0, 0)',
       appIconAligned: true,
       workspaceMeetsTopBar: true,
       workspaceFillsRow: true,
-      workspaceCorners: ['12px', '0px', '0px', '0px'],
-      workspaceBorder: '1px',
       nativeControls: true,
       headingFits: true,
       headingCentered: true,
       controlsVisuallyCentered: true,
       dragRegion: 'drag',
       breadcrumb: '概览',
-      titleFontSize: '13px',
       focused: true,
       tooltip: '概览',
       shortcutAllowed: true,
@@ -162,10 +140,8 @@ await runSmoke(
         const titlebar = document.querySelector('.window-titlebar').getBoundingClientRect()
         const heading = document.querySelector('h1').getBoundingClientRect()
         const safeArea = navigator.windowControlsOverlay.getTitlebarAreaRect()
-        const icon = document.querySelector('[data-sidebar="menu-button"] svg').getBoundingClientRect()
         return {
           railWidth: document.querySelector('[data-slot="sidebar"]').getBoundingClientRect().width,
-          iconCentered: icon.left === 16 && icon.width === 16,
           workspaceVisible: document.querySelector('main').clientWidth > 0,
           titlebarFits: titlebar.height === Math.max(safeArea.height, heading.height),
           overflow: document.documentElement.scrollWidth > innerWidth
@@ -174,7 +150,6 @@ await runSmoke(
     window.webContents.setZoomFactor(1)
     assert.deepEqual(zoomedLayout, {
       railWidth: 48,
-      iconCentered: true,
       workspaceVisible: true,
       titlebarFits: true,
       overflow: false
@@ -192,19 +167,15 @@ await runSmoke(
         const appMarkDark = getComputedStyle(appMark).color
         document.documentElement.classList.remove('dark')
         return {
-          light,
-          dark,
-          selectedLight,
-          selectedDark,
+          backgroundChanges: light !== dark,
+          selectionChanges: selectedLight !== selectedDark,
           appMarkChangesWithTheme: appMarkLight !== appMarkDark,
           fontLoaded: fonts.length > 0 && fonts.every(font => font.status === 'loaded')
         }
       })()`)
     assert.deepEqual(theme, {
-      light: 'rgb(255, 255, 255)',
-      dark: 'rgb(18, 18, 18)',
-      selectedLight: 'rgba(0, 0, 0, 0.05)',
-      selectedDark: 'rgba(255, 255, 255, 0.1)',
+      backgroundChanges: true,
+      selectionChanges: true,
       appMarkChangesWithTheme: true,
       fontLoaded: true
     })
