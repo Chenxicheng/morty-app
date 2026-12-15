@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 jobs:
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker://rhysd/actionlint:1.7.12
+
   check:
     runs-on: macos-latest
     steps:
