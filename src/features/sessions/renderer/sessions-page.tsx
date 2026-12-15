@@ -178,7 +178,7 @@ export default function SessionsPage({
                   </FramePanel>
                 </Frame>
                 {report.rows.length > 0 && (
-                  <nav aria-label="会话翻页" className="flex justify-end gap-2">
+                  <nav aria-label="会话翻页" className="flex justify-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
