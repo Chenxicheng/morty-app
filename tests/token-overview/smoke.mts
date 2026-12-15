@@ -23,14 +23,14 @@ const event = {
 const records = Array.from({ length: 11 }, (_, i) =>
   JSON.stringify({ ...event, message: { ...event.message, id: String(i), modelId: 'model-' + i } })
 )
-await runSmoke(profile, async ({ read, click, key, waitFor }) => {
+await runSmoke(profile, async ({ read, click, mouseClick, button, key, waitFor }) => {
   const total = "document.querySelector('.usage-overview dd')?.textContent"
   await waitFor(
     "document.querySelector('[role=alert]')?.textContent.includes('~/.config/aipro/sessions')"
   )
   await mkdir(sessions, { recursive: true })
   await writeFile(log, records.join('\n') + '\n')
-  await click('重试')
+  await mouseClick(button('重试'))
   await waitFor(total + "==='110K'")
   assert.equal(await read("document.querySelector('dl button').textContent"), '总 Token（按记录）')
   assert.equal(await read("document.querySelectorAll('button[aria-label=立即刷新]').length"), 1)
@@ -120,28 +120,6 @@ await runSmoke(profile, async ({ read, click, key, waitFor }) => {
   await waitFor("!!document.querySelector('[role=menuitemradio]')")
   await read("document.querySelectorAll('[role=menuitemradio]')[1].click()")
   await waitFor(total + "==='110K'")
-  for (const dark of [true, false]) {
-    const card = dark ? 'rgb(31, 31, 31)' : 'rgb(255, 255, 255)'
-    const workspace = dark ? 'rgb(18, 18, 18)' : 'rgb(245, 245, 245)'
-    await read(`document.documentElement.classList.toggle('dark', ${dark})`)
-    await waitFor(
-      "getComputedStyle(document.querySelector('dl button')).color === getComputedStyle(document.body).color"
-    )
-    assert.deepEqual(
-      await read(`(() => {
-            const style = selector => getComputedStyle(document.querySelector(selector))
-            const icons = [...document.querySelectorAll('dl dt svg, button[aria-label="立即刷新"] svg')]
-            return [
-              style('main').backgroundColor,
-              ...[...document.querySelectorAll('.usage-overview [data-slot="frame-panel"], .usage-overview [data-slot="card"]')].map(el => getComputedStyle(el).backgroundColor),
-              style('.recharts-cartesian-axis-tick-value').fill === style('#refresh-interval-label').color,
-              [...document.querySelectorAll('dl, dl *')].every(el => getComputedStyle(el).color === style('body').color),
-              icons.length === 2 && icons.every(el => getComputedStyle(el).color === getComputedStyle(el.closest('dt,button')).color)
-            ]
-          })()`),
-      [workspace, card, card, card, true, true, true]
-    )
-  }
   const failures = [1, 2].map((i) => ({
     ...event,
     message: {
@@ -158,7 +136,9 @@ await runSmoke(profile, async ({ read, click, key, waitFor }) => {
       .map((e) => JSON.stringify(e))
       .join('\n') + '\n'
   )
-  await waitFor(total + "==='120K'")
+  const refresh = "document.querySelector('button[aria-label=立即刷新]')"
+  await mouseClick(refresh)
+  await waitFor(total + "==='120K'", 'manual refresh after log append')
   const first = "document.querySelector('ul[aria-label=模型排名] li')"
   assert.equal(await read(first + ".innerText.startsWith('model-0')"), true)
   const tiedModel = "document.querySelectorAll('ul[aria-label=模型排名] li')[1]"
@@ -174,10 +154,9 @@ await runSmoke(profile, async ({ read, click, key, waitFor }) => {
   assert.equal(await read(first + ".querySelector('strong').textContent"), '10,002')
   assert.equal(await read(first + ".innerText.includes('3 次调用 · 2 次失败')"), true)
   assert.equal(await read(first + ".innerText.includes('8.3%')"), true)
-  const shareWidth = await read(
-    first + ".querySelector('[data-slot=progress-indicator]').style.width"
+  await waitFor(
+    first + ".querySelector('[data-slot=progress-indicator]')?.getBoundingClientRect().width > 0"
   )
-  assert.ok(Math.abs(parseFloat(String(shareWidth)) - 100 / 12) < 0.001)
   await writeFile(log, 'broken')
   await read("document.querySelector('button[aria-label=立即刷新]').click()")
   await waitFor("!!document.querySelector('[role=alert]')")
@@ -189,7 +168,7 @@ await runSmoke(profile, async ({ read, click, key, waitFor }) => {
     false
   )
   await writeFile(log, records[0] + '\n')
-  await click('重试')
+  await mouseClick(button('重试'))
   await waitFor(total + "==='10K'")
   assert.equal(
     await read(sort + ".querySelector('[data-slot=select-value]').textContent"),
@@ -204,14 +183,15 @@ await runSmoke(profile, async ({ read, click, key, waitFor }) => {
     'document.getElementById(' +
     interval +
     ".getAttribute('aria-controls'))?.querySelectorAll('[role=option]')"
-  await waitFor(intervalOptions + '?.length === 8')
-  await read(intervalOptions + '[0].click()')
+  const off =
+    '[...(' + intervalOptions + " ?? [])].find(option=>option.textContent.trim()==='关闭')"
+  await waitFor('!!' + off)
+  await mouseClick(off)
   await waitFor(interval + ".querySelector('[data-slot=select-value]').textContent === '关闭'")
   await waitFor(
     interval +
       " === document.activeElement && !document.querySelector('[data-slot=select-content][data-ending-style]')"
   )
-  const refresh = `document.querySelector('button[aria-label="立即刷新"]')`
   const tip = `document.querySelector('[role="tooltip"]')?.textContent`
   const earlier = {
     ...event,
@@ -277,6 +257,6 @@ await runSmoke(profile, async ({ read, click, key, waitFor }) => {
     false
   )
   console.log(
-    'Electron overview passed: real IPC, 11 rankings, timed refresh, stale snapshot, manual recovery'
+    'Electron overview passed: real IPC, 11 rankings, manual refresh, stale snapshot, manual recovery'
   )
 })

@@ -73,8 +73,8 @@ it('combines staged reports, edited tests and untracked docs without starting El
   write('docs/说明.md')
   const result = plan()
   expect(result).toContain('docs:check')
-  expect(result).toContain('typecheck:node')
-  expect(result).toContain('typecheck:tests')
+  expect(result).toContain('--parallel')
+  expect(result).toContain('node|tests')
   expect(result).toContain('vitest run tests/sessions')
   expect(result).toContain('pnpm lint')
   expect(result).not.toMatch(/electron|smoke|typecheck:web|pnpm check/)
@@ -102,7 +102,13 @@ it('routes shared contracts, IPC and smoke-only work without duplicate builds', 
   expect(smoke.at(-1)?.args).toContain(entry)
   const shared = selectChecks([entry, 'src/features/usage/shared/api.ts', 'src/preload/index.ts'])
   const args = shared.flatMap((task) => task.args)
-  for (const name of ['test:unit', 'typecheck:node', 'typecheck:web', 'test:smoke', 'build'])
+  expect(args).not.toContain('test:unit')
+  for (const name of [
+    'typecheck',
+    'tests/sessions/smoke.mts',
+    'tests/token-overview/smoke.mts',
+    'build'
+  ])
     expect(args.filter((arg) => arg === name)).toHaveLength(1)
 })
 
@@ -136,7 +142,7 @@ it('summarizes successful checks, reports failures and stops before the next com
   }
 })
 
-it('includes both sides of a rename, supports committed changes and falls back for unknown paths', () => {
+it('includes both sides of a rename, supports committed changes and keeps unknown paths out of full regression', () => {
   const { git, write, plan } = repository()
   const provider = 'src/providers/aipro/files.ts'
   write(provider)
@@ -150,7 +156,8 @@ it('includes both sides of a rename, supports committed changes and falls back f
     'vitest run tests/providers/aipro tests/sessions tests/token-overview'
   )
   write('tool.config.js')
-  expect(plan()).toContain('pnpm check')
+  expect(plan()).not.toMatch(/pnpm check|test:unit|smoke/)
+  expect(plan('--full')).toContain('pnpm check')
   expect(plan('--full')).toContain('docs:check')
 })
 
@@ -160,9 +167,9 @@ it('points UI changes at a scoped fixture inspection without starting the dev se
   expect(selectChecks(files).flatMap((check) => check.args)).not.toContain('dev:fixture')
 })
 
-it('widens shared usage logic to all unit tests without starting a window', () => {
+it('limits shared usage changes to business tests', () => {
   expect(selectChecks(['src/features/usage/main/scope.ts']).map((check) => check.args)).toEqual([
-    ['test:unit'],
+    ['exec', 'vitest', 'run', 'tests/providers/aipro', 'tests/sessions', 'tests/token-overview'],
     ['typecheck:node'],
     ['lint']
   ])
@@ -183,7 +190,7 @@ it('reports a bad base without a Node stack or an accidental green result', () =
 
 it('covers session rendering data when only the AiPro history reader changes', () => {
   expect(selectChecks(['src/providers/aipro/history.ts']).map((step) => step.args)).toEqual([
-    ['exec', 'vitest', 'run', 'tests/providers/aipro', 'tests/sessions', 'tests/token-overview'],
+    ['exec', 'vitest', 'run', 'tests/providers/aipro', 'tests/sessions'],
     ['typecheck:node'],
     ['lint']
   ])
@@ -195,13 +202,56 @@ it.each(['detail', 'display'])('scopes standalone %s logic to session tests and 
   ).toEqual([['exec', 'vitest', 'run', 'tests/sessions'], ['typecheck:node'], ['lint']])
 })
 
-it('suggests scoped inspection targets for the session view and its overlays', () => {
-  const targets = (name: string): string[] =>
-    snapshotTargets(['src/features/sessions/renderer/' + name + '.tsx'])
-  expect(targets('reply')).toEqual(['[aria-label="主会话"]'])
-  expect(targets('find-bar')).toEqual(['[aria-label="查找当前对话"]'])
-  expect(targets('conversation')).toEqual(['[aria-label="主会话"]', '[aria-label="子任务对话"]'])
-  expect(targets('steps')).toEqual(['[data-slot="trace"]'])
-  expect(targets('detail-page')).toEqual(['[aria-label="会话详情"]'])
-  expect(targets('unknown')).toEqual(['main'])
+it('keeps timed refresh out of ordinary overview changes', () => {
+  const timer = 'tests/token-overview/refresh.mts'
+  const quick = selectChecks(['src/features/token-overview/renderer/usage-ranking.tsx'])
+  expect(quick.at(-1)?.args.slice(3)).toEqual(['smoke', 'tests/token-overview/smoke.mts'])
+  expect(selectChecks([timer]).at(-1)?.args).toContain(timer)
+  expect(selectChecks(['src/features/usage/renderer/use-usage.ts']).at(-1)?.args).toContain(timer)
+  expect(selectChecks([], true).flatMap((step) => step.args)).toContain(timer)
+})
+
+it.each(['sessions', 'token-overview', 'aipro'])(
+  'isolates %s from unrelated work in the same checkout',
+  (feature) => {
+    const { write, plan } = repository()
+    write('package.json')
+    write('tests/support/verify.mts')
+    write('src/features/usage/renderer/use-usage.ts')
+    const result = plan('--feature', feature)
+    expect(result).toContain(
+      'vitest run tests/' + (feature === 'aipro' ? 'providers/aipro' : feature)
+    )
+    expect(result).not.toMatch(/pnpm check|test:unit|test:mcp|refresh.mts|verify.test.ts/)
+    for (const name of ['sessions', 'token-overview']) {
+      expect(result.includes('tests/' + name + '/smoke.mts')).toBe(feature === name)
+    }
+  }
+)
+it('keeps session contracts local even when a tooling test changes', () => {
+  const args = selectChecks([
+    'src/features/sessions/shared/detail.ts',
+    'tests/support/verify.mts'
+  ]).flatMap((step) => step.args)
+  expect(args).toContain('tests/sessions/smoke.mts')
+  expect(args).toContain('tests/verify.test.ts')
+  expect(args.join(' ')).not.toMatch(/test:unit|token-overview|test:smoke|refresh.mts/)
+})
+
+it('rejects unknown features and conflicting scopes before running checks', () => {
+  const { cwd } = repository()
+  for (const args of [
+    ['--feature', 'typo'],
+    ['--feature', 'sessions', '--full'],
+    ['--feature', 'aipro', '--base', 'HEAD']
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', cli, '--plan', ...args],
+      { cwd, encoding: 'utf8' }
+    )
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('--feature')
+    expect(result.stdout).toBe('')
+  }
 })

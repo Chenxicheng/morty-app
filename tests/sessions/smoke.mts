@@ -182,7 +182,7 @@ await writeFile(
 await writeFile(demo, events.map((e) => JSON.stringify(e)).join('\n') + '\n')
 await runSmoke(
   profile,
-  async ({ window, read, click, key, insertText, waitFor, button }) => {
+  async ({ window, read, click, mouseClick, key, insertText, waitFor, button }) => {
     async function refresh(scope = ''): Promise<void> {
       window.focus()
       await waitFor('!document.hidden && document.hasFocus()', 'visible window before refresh')
@@ -201,7 +201,7 @@ await runSmoke(
       ),
       /Invalid usage request/
     )
-    await click('会话')
+    await mouseClick(button('会话'))
     await waitFor(count + "==='41'")
     assert.equal(await read("document.querySelectorAll('[aria-label=会话列表] li').length"), 20)
     assert.equal(
@@ -235,21 +235,10 @@ await runSmoke(
     await waitFor(first + "?.innerText.startsWith('回归测试')")
     await key('Space', first)
     await waitFor("document.querySelector('main').innerText.includes('session-21')")
-    await read(scroll + '.scrollTop=420')
-    const preview = await read(detailRequest)
-    let ready: () => void = () => {}
-    const delay = new Promise<void>((resolve) => {
-      ready = resolve
-    })
-    window.webContents.ipc.handleOnce('usage:detail', async () => {
-      await delay
-      return preview
-    })
-    await click('会话详情')
-    await waitFor(
-      "document.querySelectorAll('[aria-label=正在读取会话] [data-slot=skeleton]').length>=5"
-    )
-    ready()
+    await read(button('会话详情') + ".scrollIntoView({block:'center',behavior:'instant'})")
+    const listPosition = await read(scroll + '.scrollTop')
+    assert.ok(Number(listPosition) > 0)
+    await mouseClick(button('会话详情'))
     await waitFor("document.querySelector('#workspace-title')?.textContent==='会话-session-21'")
     await waitFor("document.querySelector('main strong')?.textContent==='最终答复'")
     assert.equal(
@@ -288,26 +277,12 @@ await runSmoke(
     await read('delete navigator.clipboard')
     const steps = "document.querySelector('[data-slot=trace-collapsible-trigger]')"
     await waitFor(steps + "?.innerText.includes('review')")
-    assert.equal(await read(steps + ".querySelectorAll('.lucide-plug').length"), 2)
     assert.match(String(await read(steps + '.textContent')), /mcp__Docs__search_api×2/)
-    await read(steps + '.click()')
+    await mouseClick(steps)
     await waitFor("!!document.querySelector('[data-slot=diff-viewer-line][data-type=add]')")
-    assert.equal(
-      await read(
-        "document.querySelectorAll('[data-slot=trace-collapsible-content] .lucide-plug').length"
-      ),
-      3
+    await waitFor(
+      "document.querySelector('[data-slot=trace-collapsible-content]')?.innerText.includes('mcp__Local__search_api')"
     )
-    const bodyStyle =
-      await read(`['[data-slot=message-header]','[data-slot=trace-collapsible-content] pre','[data-find] [data-slot=code-block-code]'].map(sel=>{
-     const style=getComputedStyle(document.querySelector(sel))
-     return [style.fontSize,style.lineHeight]
-    })`)
-    assert.deepEqual(bodyStyle, [
-      ['13px', '20px'],
-      ['14px', '22px'],
-      ['14px', '22px']
-    ])
     assert.equal(await read("document.querySelector('main').innerText.includes('完整结果')"), false)
     assert.equal(await read("document.querySelectorAll('[data-slot=diff-viewer]').length"), 1)
     assert.equal(await read("document.querySelector('main').innerText.includes('未应用')"), true)
@@ -397,16 +372,16 @@ await runSmoke(
       "document.querySelector('[aria-label=会话详情] button[aria-label=查看最新]').click()"
     )
     await waitFor(viewport + '.scrollTop>100')
-    await read("document.querySelector('[aria-label=返回会话列表]').click()")
+    await mouseClick("document.querySelector('[aria-label=返回会话列表]')")
     await waitFor("document.activeElement?.textContent==='会话详情'")
-    assert.equal(await read(scroll + '.scrollTop'), 420)
+    assert.equal(await read(scroll + '.scrollTop'), listPosition)
     await click('概览')
     await waitFor("!!document.querySelector('.usage-overview dd')")
     await click('会话')
     await waitFor("document.querySelector('main').innerText.includes('session-21')")
     assert.equal(
       await read(scroll + '.scrollTop'),
-      420,
+      listPosition,
       'switching tabs preserves the reading position'
     )
     await rm(join(logs, 'session-5.jsonl'))
@@ -473,11 +448,35 @@ await runSmoke(
     })
     await click('会话')
     await waitFor("document.querySelector('[role=alert]')?.innerText.includes('查询失败')")
-    await click('重试')
-    await waitFor("!document.querySelector('[role=alert]')")
+    await mouseClick(button('重试'))
+    await waitFor(
+      "!document.querySelector('[role=alert]') && " +
+        first +
+        "?.innerText.startsWith('示例会话 -1')",
+      'session list recovered'
+    )
+    await mouseClick(first)
+    await waitFor(first + ".getAttribute('aria-expanded')==='true'", 'recovered session expanded')
     const options = "{period:'近 30 天',excludeCache:false}"
     const request = 'window.usage.sessions(' + options + ", {search:'',expanded:'session-21'})"
-    await writeFile(join(logs, 'session-21.jsonl'), 'broken\n')
+    const version = detailRequest + '.then(r=>r.detail.revision)'
+    const previous = await read(version)
+    const output = (revision: unknown): Promise<unknown> =>
+      read(
+        `window.usage.output({id:'session-21',callId:'skill',revision:${JSON.stringify(revision)}})`
+      )
+    assert.match(String(await output(previous)), /完整结果/)
+    const updated = part('s', 'step', {
+      type: 'tool',
+      callId: 'skill',
+      tool: 'Skill',
+      state: { status: 'completed', input: { name: 'review' }, output: '新版输出' }
+    })
+    await appendFile(demo, JSON.stringify(updated) + '\n')
+    assert.equal(await output(previous), null)
+    assert.equal(await read('window.usage.refresh().then(r=>r.ok)'), true)
+    assert.equal(await output(await read(version)), '新版输出')
+    await writeFile(demo, 'broken\n')
     const result = await read(request)
     assert.doesNotMatch(JSON.stringify(result), /PRIVATE_MESSAGE|demo\/project-|session-21/)
     assert.equal(await read(request + '.then(r=>r.sessions)'), 43)

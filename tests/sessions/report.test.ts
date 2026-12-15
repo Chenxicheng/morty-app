@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest'
-import type { SourceSession } from '../../src/providers/aipro/provider'
-import { selectUsage } from '../../src/features/usage/main/scope'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createAiproProvider, type SourceSession } from '../../src/providers/aipro/provider'
+import { seedFixtures } from '../support/fixtures.mts'
+import { sessionDetail } from '../../src/features/sessions/main/detail'
+import { localDay, selectUsage } from '../../src/features/usage/main/scope'
 import { makeReport } from '../../src/features/token-overview/main/report'
 import { sessionsReport } from '../../src/features/sessions/main/report'
 
@@ -156,4 +161,31 @@ it('returns only displayed counts on collapsed rows and limits per-model data to
   expect(rows[0].detail).toBeUndefined()
   expect(rows[0]).not.toHaveProperty('activeMs')
   expect(rows[1].detail?.activeMs).toBe(10 * minute)
+})
+
+it('reconciles file-backed overview, sessions and turns including child usage and zero-token failures', async ({
+  onTestFinished
+}) => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'morty-reports-')))
+  onTestFinished(() => rm(home, { recursive: true, force: true }))
+  await seedFixtures(home, 'normal')
+  const root = join(home, '.config', 'aipro')
+  const load = createAiproProvider(join(root, 'sessions'), join(root, 'storage', 'session'))
+  const { sessions } = await load()
+  const histories = await Promise.all(sessions.map((s) => load.history(s.id)))
+  const today = localDay(Date.now())
+  const recorded = 41 * (10500 + 10600) + 10500
+  for (const excludeCache of [false, true]) {
+    const scope = selectUsage(sessions, today, '全部', excludeCache)
+    const overview = makeReport(scope)
+    const report = sessionsReport(scope, { search: '' })
+    const total = excludeCache ? recorded - 83 * 6000 : recorded
+    expect(overview).toMatchObject({ sessions: 42, total, totals: { calls: 85, failedCalls: 2 } })
+    expect(report).toMatchObject({ sessions: 42, total })
+    const turns = histories.flatMap((history) => {
+      if (!history) throw new Error('Missing session history')
+      return sessionDetail(history, excludeCache).turns
+    })
+    expect(turns.reduce((sum, turn) => sum + (turn.total ?? 0), 0)).toBe(total)
+  }
 })

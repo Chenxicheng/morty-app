@@ -20,8 +20,8 @@
 | 业务开发、业务缺陷修复 | [Morty 开发流程](.agents/skills/morty-development/SKILL.md) |
 | 新功能规划、数据源模块、新增或移动源码、新建或审查目录、维护规约目录 | [目录规约](docs/rules/project-structure.md)                         |
 | 代码实现或审查                                           | [Code Style](docs/rules/code-style.md)                              |
-| 开发窗口的界面与交互验收                                 | [MCP 开发窗口验收](docs/rules/mcp-testing.md)                      |
-| 依赖安装、开发、验证（含纯文档验收）、构建或打包         | [项目命令](docs/rules/commands.md)                                  |
+| 窗口交互验收、MCP 配置或启动器变更                                 | [MCP 开发窗口验收](docs/rules/mcp-testing.md)                      |
+| 依赖安装、开发、测试编写、单功能验证、综合验收、文档检查、构建或打包         | [项目命令](docs/rules/commands.md)                                  |
 | 版本标签、安装包核验、Release 草稿传送或公开发布 | [打包与交付](docs/rules/commands.md#打包与交付) |
 | UI 设计、开发或审查                                      | [设计规范](DESIGN.md)、[UI 组件选用](docs/rules/ui-components.md)   |
 | 图标、控件选型或组件 API 查询                                  | [UI 组件选用](docs/rules/ui-components.md)                          |

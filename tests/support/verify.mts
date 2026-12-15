@@ -12,13 +12,14 @@ const { values } = parseArgs({
     help: { type: 'boolean', short: 'h' },
     plan: { type: 'boolean' },
     full: { type: 'boolean' },
+    feature: { type: 'string' },
     base: { type: 'string' }
   }
 })
 
 if (values.help) {
   console.log(
-    'pnpm verify [--plan] [--base <commit>] [--full]\n  --plan  Show commands without running them\n  --base  Include changes between this commit and HEAD\n  --full  Run documentation and full code checks'
+    'pnpm verify [--plan] [--base <commit> | --feature <name> | --full]\n  --feature  Verify sessions, token-overview or aipro independently\n  --plan  Show commands without running them\n  --base  Include changes between this commit and HEAD\n  --full  Run documentation, full code and MCP checks'
   )
   process.exit(0)
 }
@@ -108,8 +109,18 @@ function run(check: Check): number {
   return 0
 }
 
-const files = values.full ? [] : changedFiles(values.base)
-const checks = plan(files, values.full)
+const feature = values.feature
+if (
+  feature !== undefined &&
+  (values.full ||
+    values.base !== undefined ||
+    (feature !== 'sessions' && feature !== 'token-overview' && feature !== 'aipro'))
+) {
+  console.error('Use --feature sessions, token-overview or aipro without --base or --full')
+  process.exit(1)
+}
+const files = values.full || feature ? [] : changedFiles(values.base)
+const checks = plan(files, values.full, feature)
 if (!checks.length) console.log('SKIP  No changes. Use --full for complete verification.')
 for (const check of checks) {
   if (values.plan) {

@@ -1,0 +1,31 @@
+name: MCP integration
+on:
+  push:
+    branches: ['**']
+    paths: &inputs
+      - '.github/workflows/mcp.yml'
+      - '.codex/config.toml'
+      - 'electron.vite.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'tests/support/dev-fixture.mts'
+      - 'tests/support/devtools.mts'
+      - 'tests/support/electron.mts'
+      - 'tests/support/fixtures.mts'
+      - 'tests/support/mcp-smoke.mts'
+      - 'tests/support/run-electron.mjs'
+  pull_request:
+    paths: *inputs
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:mcp

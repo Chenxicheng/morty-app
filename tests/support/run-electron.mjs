@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 
 const require = createRequire(import.meta.url)
 const [mode, ...entries] = process.argv.slice(2)
+if (mode === 'fixture' && !entries.length) entries.push('normal')
 const vitePackage = require.resolve('electron-vite/package.json')
 const viteCli = join(dirname(vitePackage), require(vitePackage).bin['electron-vite'])
 const isMcpSmoke = mode === 'mcp-smoke'
