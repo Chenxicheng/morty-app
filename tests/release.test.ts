@@ -153,10 +153,17 @@ it('waits briefly for matching checks, then fails closed to a local workflow run
   ).toEqual({ code: 'run', docs: 'run' })
 })
 
-it('transfers to the authorized draft only and rechecks server digests on retry', async () => {
+type UploadedAsset = { name: string; state: string; digest: string }
+
+function transferFixture(): {
+  dir: string
+  draft: { draft: boolean; assets: UploadedAsset[] }
+  uploaded: string[]
+  request: (path: string, file?: string) => Promise<unknown>
+} {
   const dir = artifacts()
   const uploaded: string[] = []
-  const assets: { name: string; state: string; digest: string }[] = []
+  const assets: UploadedAsset[] = []
   const draft = { ...release, assets }
   const pending = prepareUpload(dir, identity, build, draft, sha)
   const request = async (path: string, file?: string): Promise<unknown> => {
@@ -172,6 +179,16 @@ it('transfers to the authorized draft only and rechecks server digests on retry'
     assets.push({ name: asset.name, state: 'uploaded', digest: asset.digest })
     return assets.at(-1)
   }
+  return { dir, draft, uploaded, request }
+}
+
+it('transfers to the authorized draft only and rechecks server digests on retry', async () => {
+  const {
+    dir,
+    draft: { assets },
+    uploaded,
+    request
+  } = transferFixture()
   await transferInstallers(dir, identity, request)
   await transferInstallers(dir, identity, request)
   expect(assets.map((a) => a.name)).toEqual(uploaded)
@@ -180,4 +197,16 @@ it('transfers to the authorized draft only and rechecks server digests on retry'
   await expect(
     transferInstallers(dir, identity, async (path, file) => (file ? {} : request(path)))
   ).rejects.toThrow(/incomplete/)
+})
+
+it('stops before the next upload if the draft is published during transfer', async () => {
+  const { dir, draft, uploaded, request } = transferFixture()
+  await expect(
+    transferInstallers(dir, identity, async (path, file) => {
+      const result = await request(path, file)
+      if (file) draft.draft = false
+      return result
+    })
+  ).rejects.toThrow()
+  expect(uploaded).toHaveLength(1)
 })

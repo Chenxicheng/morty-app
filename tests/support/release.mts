@@ -172,8 +172,9 @@ export async function transferInstallers(
       .parse(await request(base + '/commits/refs/tags/' + tag))
     return prepareUpload(dir, identity, run, await request(release), commit.sha)
   }
-  const missing = await pending()
-  for (const file of missing) {
+  let missing = await pending()
+  while (missing.length) {
+    const [file] = missing
     const platform = file.name.endsWith('.dmg') ? 'mac' : 'win'
     const url =
       'https://uploads.github.com/repos/' +
@@ -183,6 +184,9 @@ export async function transferInstallers(
       '/assets?name=' +
       encodeURIComponent(file.name)
     await request(url, join(dir, 'morty-' + platform, file.name))
+    const remaining = await pending()
+    if (remaining.length >= missing.length || remaining.some((item) => item.name === file.name))
+      throw new Error('Release upload incomplete')
+    missing = remaining
   }
-  if (missing.length && (await pending()).length) throw new Error('Release upload incomplete')
 }
