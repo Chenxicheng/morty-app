@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -9,12 +10,13 @@ const require = createRequire(import.meta.url)
 const [mode, ...entries] = process.argv.slice(2)
 const vitePackage = require.resolve('electron-vite/package.json')
 const viteCli = join(dirname(vitePackage), require(vitePackage).bin['electron-vite'])
-const debug = mode === 'fixture' || mode === 'mcp'
+const isMcpSmoke = mode === 'mcp-smoke'
+const debug = isMcpSmoke || mode === 'fixture' || mode === 'mcp'
 if (
   (!debug && mode !== 'smoke') ||
   !entries.length ||
   (debug && entries.length !== 1) ||
-  (mode === 'fixture' && entries[0] === 'real')
+  (mode !== 'mcp' && entries[0] === 'real')
 )
   throw new Error('Expected a smoke entry or fixture scenario')
 
@@ -38,6 +40,7 @@ for (const entry of entries) {
     stdio: 'inherit',
     env: {
       ...process.env,
+      MORTY_MCP_SMOKE: isMcpSmoke ? '1' : undefined,
       MORTY_TEST_HOME: home,
       MORTY_DEVTOOLS_DIR: debug ? endpointDir : undefined
     }
@@ -45,16 +48,26 @@ for (const entry of entries) {
   const stop = child.kill.bind(child)
   process.once('SIGTERM', stop)
   process.once('SIGINT', stop)
+  let port
   try {
     const [code] = await once(child, 'close')
     if (code !== 0) {
       process.exitCode = code ?? 1
       break
     }
+    if (isMcpSmoke)
+      port = Number.parseInt(readFileSync(join(endpointDir, 'DevToolsActivePort'), 'utf8'), 10)
   } finally {
     process.off('SIGTERM', stop)
     process.off('SIGINT', stop)
     if (debug) rmSync(endpointDir, { recursive: true, force: true })
     rmSync(home, { recursive: true, force: true, maxRetries: 3 })
+  }
+  if (port !== undefined) {
+    if (existsSync(endpointDir)) throw new Error('MCP endpoint still exists')
+    const probe = createServer().listen(port, '127.0.0.1')
+    await once(probe, 'listening')
+    probe.close()
+    console.log('Electron MCP smoke passed: fixture, navigation and port cleanup')
   }
 }

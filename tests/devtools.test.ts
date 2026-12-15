@@ -39,3 +39,17 @@ it('publishes only the verified Electron endpoint and rejects malformed ports be
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('rejects a disabled MCP server or unavailable navigation tools before connecting', async () => {
+  const { navigationServer } = await import('./support/mcp-smoke.mts')
+  const config = await readFile('.codex/config.toml', 'utf8')
+  const section = '[mcp_servers.morty-devtools]'
+  expect(navigationServer(config).command).toBe('pnpm')
+  for (const option of [
+    'enabled = false',
+    'disabled_tools = ["list_pages"]',
+    'disabled_tools = ["take_snapshot"]'
+  ]) {
+    expect(() => navigationServer(config.replace(section, section + '\n' + option))).toThrow()
+  }
+})
