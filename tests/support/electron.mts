@@ -28,7 +28,8 @@ type WindowActions = {
   button: (name: string) => string
   click: (name: string) => Promise<unknown>
   key: (keyCode: string, target: string, options?: KeyOptions) => Promise<void>
-  waitFor: (expression: string) => Promise<void>
+  insertText: (text: string, target: string) => Promise<void>
+  waitFor: (expression: string, step?: string) => Promise<void>
 }
 
 function windowActions(window: BrowserWindow): WindowActions {
@@ -37,18 +38,25 @@ function windowActions(window: BrowserWindow): WindowActions {
   const button = (name: string): string =>
     `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(name)})`
   const click = (name: string): Promise<unknown> => read(button(name) + '.click()')
+  async function focusTarget(target: string, step: string, expectFocus: boolean): Promise<void> {
+    window.focus()
+    window.webContents.focus()
+    if (!expectFocus) await read('(' + target + ')?.focus()')
+    await waitFor(
+      '!document.hidden && document.hasFocus() && document.activeElement === (' + target + ')',
+      step
+    )
+  }
+  async function insertText(text: string, target: string): Promise<void> {
+    await focusTarget(target, 'focus before text input', true)
+    await window.webContents.insertText(text)
+  }
   async function key(
     keyCode: string,
     target: string,
     { expectFocus = false, modifiers = [] }: KeyOptions = {}
   ): Promise<void> {
-    window.focus()
-    window.webContents.focus()
-    if (!expectFocus) await read('(' + target + ')?.focus()')
-    await waitFor(
-      'document.hasFocus() && document.activeElement === (' + target + ')',
-      'focus before ' + keyCode
-    )
+    await focusTarget(target, 'focus before ' + keyCode, expectFocus)
     window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
     window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
   }
@@ -64,7 +72,7 @@ function windowActions(window: BrowserWindow): WindowActions {
     })`)
     throw new Error('Timed out waiting for ' + step + ' ' + JSON.stringify(focus))
   }
-  return { window, read, button, click, key, waitFor }
+  return { window, read, button, click, key, insertText, waitFor }
 }
 
 export async function runSmoke(

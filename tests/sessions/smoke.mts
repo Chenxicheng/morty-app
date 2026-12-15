@@ -182,7 +182,12 @@ await writeFile(
 await writeFile(demo, events.map((e) => JSON.stringify(e)).join('\n') + '\n')
 await runSmoke(
   profile,
-  async ({ window, read, click, key, waitFor, button }) => {
+  async ({ window, read, click, key, insertText, waitFor, button }) => {
+    async function refresh(scope = ''): Promise<void> {
+      window.focus()
+      await waitFor('!document.hidden && document.hasFocus()', 'visible window before refresh')
+      await read("document.querySelector('" + scope + "button[aria-label=立即刷新]').click()")
+    }
     const first = "document.querySelector('[aria-label=会话列表] li button')"
     const count = "document.querySelector('[aria-label=会话摘要] dd')?.textContent"
     await waitFor("document.querySelector('.usage-overview dd')?.title==='45,100'")
@@ -216,7 +221,7 @@ await runSmoke(
     const scroll = "document.querySelector('.usage-sessions').parentElement"
     await read(scroll + '.scrollTop=540')
     await add(0.5)
-    await read("document.querySelector('button[aria-label=立即刷新]').click()")
+    await refresh()
     await waitFor(count + "==='42'")
     assert.equal(
       await read(first + ".innerText.startsWith('示例会话 1\\n')"),
@@ -224,7 +229,7 @@ await runSmoke(
       'scrolling down should keep the first batch in place'
     )
     await rm(join(logs, 'session-0.5.jsonl'))
-    await read("document.querySelector('button[aria-label=立即刷新]').click()")
+    await refresh()
     await waitFor(count + "==='41'")
     await click('较早')
     await waitFor(first + "?.innerText.startsWith('回归测试')")
@@ -326,8 +331,7 @@ await runSmoke(
       'modifiers'
     >
     await key('F', drawerFind, shortcut)
-    await waitFor(searchInput + '===document.activeElement')
-    window.webContents.insertText('子任务结果')
+    await insertText('子任务结果', searchInput)
     await waitFor("document.querySelector('[role=dialog] [role=status]')?.textContent==='1 / 1'")
     await key('Escape', searchInput, { expectFocus: true })
     await waitFor(
@@ -336,23 +340,22 @@ await runSmoke(
     await key('Escape', drawerFind, { expectFocus: true })
     await waitFor("!document.querySelector('[role=dialog]') && document.activeElement===" + task)
     await key('F', task, { ...shortcut, expectFocus: true })
-    await waitFor(searchInput + '===document.activeElement')
-    window.webContents.insertText('review')
+    await insertText('review', searchInput)
     await waitFor(
       "document.querySelector('[aria-label=会话详情] [role=status]')?.textContent==='1 / 1'"
     )
     await key('F', searchInput, { ...shortcut, expectFocus: true })
-    window.webContents.insertText('SELECT order_id')
+    await insertText('SELECT order_id', searchInput)
     const match = "Array.from(CSS.highlights.get('current-match')??[])[0]?.toString()"
     await waitFor(match + "==='SELECT order_id'")
     await key('F', searchInput, { ...shortcut, expectFocus: true })
-    window.webContents.insertText('created_at FROM orders')
+    await insertText('created_at FROM orders', searchInput)
     await waitFor(match + "==='created_at\\n\\n  FROM orders'")
     await key('F', searchInput, { ...shortcut, expectFocus: true })
-    window.webContents.insertText('mcp__Docs__search_api')
+    await insertText('mcp__Docs__search_api', searchInput)
     await waitFor(match + "==='mcp__Docs__search_api'")
     await key('F', searchInput, { ...shortcut, expectFocus: true })
-    window.webContents.insertText('复制代码')
+    await insertText('复制代码', searchInput)
     await waitFor(
       "document.querySelector('[aria-label=会话详情] [role=status]')?.textContent==='0 / 0'"
     )
@@ -361,9 +364,7 @@ await runSmoke(
       demo,
       JSON.stringify(part('a', 'step', { type: 'text', text: '**刷新正文**' })) + '\n'
     )
-    await read(
-      "document.querySelector('[aria-label=会话详情] button[aria-label=立即刷新]').click()"
-    )
+    await refresh('[aria-label=会话详情] ')
     await waitFor("document.querySelector('main strong')?.textContent==='刷新正文'")
     assert.equal(
       await read("document.querySelector('main').innerText.includes('完整结果')"),
@@ -389,9 +390,7 @@ await runSmoke(
         part('a', 'step', { type: 'text', text: '**新增内容**' + '继续阅读。'.repeat(350) })
       ) + '\n'
     )
-    await read(
-      "document.querySelector('[aria-label=会话详情] button[aria-label=立即刷新]').click()"
-    )
+    await refresh('[aria-label=会话详情] ')
     await waitFor("document.querySelector('main strong')?.textContent==='新增内容'")
     assert.equal(await read(viewport + '.scrollTop'), 30)
     await read(
@@ -412,20 +411,23 @@ await runSmoke(
     )
     await rm(join(logs, 'session-5.jsonl'))
     await add(4.5)
-    await read("document.querySelector('button[aria-label=立即刷新]').click()")
+    await refresh()
     await waitFor('!!' + button('查看最新'))
     assert.equal(await read(count), '41')
     await add(10.5)
-    await read("document.querySelector('button[aria-label=立即刷新]').click()")
+    await refresh()
     await waitFor(count + "==='42'")
     assert.equal(
       await read('!!' + button('查看最新')),
       true,
       'a matching session inserted between the first and current page is announced'
     )
-    await rm(join(logs, 'session-10.5.jsonl'))
     await add(0)
-    await read("document.querySelector('button[aria-label=立即刷新]').click()")
+    await refresh()
+    await waitFor(count + "==='43'", 'newest session added')
+    await rm(join(logs, 'session-10.5.jsonl'))
+    await refresh()
+    await waitFor(count + "==='42'", 'intermediate session removed')
     await waitFor("document.querySelector('[role=tooltip]')?.innerText.includes('已检查')")
     assert.equal(await read(first + ".getAttribute('aria-expanded')"), 'true')
     await waitFor('!!' + button('查看最新'))
@@ -436,7 +438,7 @@ await runSmoke(
     await click('较新')
     await waitFor(first + "?.innerText.startsWith('示例会话 0')")
     await add(-1)
-    await read("document.querySelector('button[aria-label=立即刷新]').click()")
+    await refresh()
     await waitFor(count + "==='43'")
     assert.equal(
       await read(first + ".innerText.startsWith('示例会话 -1')"),
@@ -445,8 +447,7 @@ await runSmoke(
     )
     const search = "document.querySelector('input[aria-label=搜索会话]')"
     await read(search + '.focus()')
-    await waitFor('document.activeElement===' + search)
-    window.webContents.insertText('回归测试')
+    await insertText('回归测试', search)
     await waitFor(count + "==='1'")
     assert.equal(await read(first + ".innerText.startsWith('回归测试')"), true)
     await click('概览')
@@ -454,7 +455,7 @@ await runSmoke(
     await click('会话')
     await waitFor(count + "==='1'")
     await read(search + '.focus()')
-    window.webContents.insertText('no-result')
+    await insertText('no-result', search)
     await waitFor("document.querySelector('main').innerText.includes('没有匹配的会话')")
     await click('清除搜索')
     await waitFor(count + "==='43'")
