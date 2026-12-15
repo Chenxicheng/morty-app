@@ -1,6 +1,9 @@
 name: Code checks
 on:
+  workflow_call:
   push:
+    branches: ['**']
+    tags-ignore: ['v*']
     paths-ignore: ['**/*.md']
   pull_request:
     paths-ignore: ['**/*.md']
