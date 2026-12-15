@@ -46,7 +46,7 @@ export function plan(files: string[], full = false): Check[] {
       types.add('tests')
       if (existsSync(file)) unit.add(file)
       else allUnit = true
-    } else if (file === 'src/features/sessions/main/report.ts') {
+    } else if (/^src\/features\/sessions\/main\/(report|detail|display)\.ts$/.test(file)) {
       types.add('node')
       unit.add('tests/sessions')
     } else if (file === 'src/features/token-overview/main/report.ts') {
@@ -56,6 +56,7 @@ export function plan(files: string[], full = false): Check[] {
     } else if (file.startsWith('src/providers/aipro/')) {
       types.add('node')
       unit.add('tests/providers/aipro')
+      unit.add('tests/sessions')
       unit.add('tests/token-overview')
     } else if (file === 'src/features/usage/main/scope.ts') {
       types.add('node')
@@ -82,7 +83,13 @@ export function plan(files: string[], full = false): Check[] {
 }
 
 export function snapshotTargets(files: string[]): string[] {
-  const selectors: Record<string, string> = {
+  const selectors: Record<string, string | string[]> = {
+    'detail-page.tsx': '[aria-label="会话详情"]',
+    'conversation.tsx': ['[aria-label="主会话"]', '[aria-label="子任务对话"]'],
+    'reply.tsx': '[aria-label="主会话"]',
+    'find-bar.tsx': '[aria-label="查找当前对话"]',
+    'steps.tsx': '[data-slot="trace"]',
+    'session-skeleton.tsx': '[aria-label="正在读取会话"]',
     'session-summary.tsx': '[aria-label="会话摘要"]',
     'sessions-page.tsx': '[aria-label="会话翻页"]',
     'session-row.tsx': '[aria-label="会话列表"] li:first-child',
@@ -94,6 +101,6 @@ export function snapshotTargets(files: string[]): string[] {
   }
   const targets = files
     .filter((file) => file.startsWith('src/') && file.includes('/renderer/'))
-    .map((file) => selectors[basename(file)] ?? 'main')
+    .flatMap((file) => selectors[basename(file)] ?? 'main')
   return [...new Set(targets)]
 }

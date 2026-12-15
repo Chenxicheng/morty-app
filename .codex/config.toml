@@ -2,8 +2,8 @@
 url = "https://mcp.reui.io"
 
 [mcp_servers.morty-devtools]
-command = "npx"
-args = ["--offline", "--yes", "chrome-devtools-mcp@1.16.0", "--browser-url=http://127.0.0.1:9222", "--no-performance-crux", "--no-javascript-evaluation"]
+command = "pnpm"
+args = ["exec", "chrome-devtools-mcp", "--auto-connect", "--user-data-dir=node_modules/.cache/morty-devtools", "--no-performance-crux", "--no-javascript-evaluation"]
 startup_timeout_sec = 30
 enabled_tools = ["list_pages", "select_page", "take_snapshot", "take_screenshot", "click", "wait_for", "list_console_messages"]
 

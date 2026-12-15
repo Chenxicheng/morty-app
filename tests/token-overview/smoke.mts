@@ -23,7 +23,7 @@ const event = {
 const records = Array.from({ length: 11 }, (_, i) =>
   JSON.stringify({ ...event, message: { ...event.message, id: String(i), modelId: 'model-' + i } })
 )
-await runSmoke(profile, async ({ window, read, click, key, waitFor }) => {
+await runSmoke(profile, async ({ read, click, key, waitFor }) => {
   const total = "document.querySelector('.usage-overview dd')?.textContent"
   await waitFor(
     "document.querySelector('[role=alert]')?.textContent.includes('~/.config/aipro/sessions')"
@@ -90,17 +90,13 @@ await runSmoke(profile, async ({ window, read, click, key, waitFor }) => {
   )
   assert.equal(await read(`!!document.querySelector('${trend} .recharts-line')`), false)
   const cacheMenu = "document.querySelector('dl button[aria-haspopup]')"
-  window.focus()
-  window.webContents.focus()
-  await read(cacheMenu + '.focus()')
-  await waitFor(cacheMenu + ' === document.activeElement && document.hasFocus()')
-  key('Down')
+  await key('Down', cacheMenu)
   await waitFor("document.activeElement === document.querySelector('[role=menuitemradio]')")
   assert.equal(
     await read("document.querySelectorAll('[role=menuitemradio]')[1].getAttribute('aria-checked')"),
     'true'
   )
-  key('Enter')
+  await key('Enter', "document.querySelector('[role=menuitemradio]')", { expectFocus: true })
   await waitFor(total + "==='55K'")
   assert.equal(await read("document.querySelector('dl dd').title"), '55,022')
   assert.equal(
@@ -169,8 +165,7 @@ await runSmoke(profile, async ({ window, read, click, key, waitFor }) => {
   assert.equal(await read(tiedModel + ".innerText.startsWith('model-2')"), true)
   const modelBeforeSort = await read(tiedModel + '.innerText')
   const sort = "document.querySelector('[aria-label=模型排序]')"
-  await read(sort + '.focus()')
-  key('Down')
+  await key('Down', sort)
   await waitFor("!!document.querySelector('[role=option]')")
   await read("document.querySelectorAll('[role=option]')[1].click()")
   await waitFor(sort + ".querySelector('[data-slot=select-value]').textContent === '调用次数'")
@@ -204,8 +199,7 @@ await runSmoke(profile, async ({ window, read, click, key, waitFor }) => {
   assert.equal(await read(row + ".querySelector('strong').textContent"), '10,002')
   assert.equal(await read(row + ".innerText.includes('1 次调用')"), true)
   const interval = "document.querySelector('[aria-labelledby=refresh-interval-label]')"
-  await read(interval + '.focus()')
-  key('Down')
+  await key('Down', interval)
   const intervalOptions =
     'document.getElementById(' +
     interval +
@@ -251,11 +245,7 @@ await runSmoke(profile, async ({ window, read, click, key, waitFor }) => {
   assert.equal(await read("document.querySelector('dl').innerText.includes('125.00%')"), true)
   assert.equal(await read("document.querySelector('dl dd').title"), '10,002')
   await waitFor("!!document.querySelector('.recharts-bar path')")
-  window.focus()
-  window.webContents.focus()
-  await read("document.querySelector('.recharts-surface[tabindex]').focus()")
-  await waitFor("document.activeElement.matches('.recharts-surface') && document.hasFocus()")
-  key('Right')
+  await key('Right', "document.querySelector('.recharts-surface[tabindex]')")
   const tooltip = "document.querySelector('.recharts-tooltip-wrapper')?.innerText"
   await waitFor(tooltip + "?.includes('合计')")
   const details = await read(tooltip)
@@ -277,14 +267,10 @@ await runSmoke(profile, async ({ window, read, click, key, waitFor }) => {
   await waitFor(years + ".includes('" + lastYear + "')")
   assert.equal(await read(years + ".includes('" + (lastYear + 1) + "')"), true)
   await writeFile(log, '')
-  window.focus()
-  window.webContents.focus()
-  await read(refresh + '.focus()')
-  await waitFor(refresh + ' === document.activeElement && document.hasFocus()')
-  key('Space')
+  await key('Space', refresh)
   await waitFor('document.querySelector("main").innerText.includes("还没有用量记录")')
   await waitFor(tip + '?.includes("已检查")')
-  key('Escape')
+  await key('Escape', refresh, { expectFocus: true })
   await waitFor(`!document.querySelector('[role="tooltip"]')`)
   assert.equal(
     await read('document.querySelector("main").innerText.includes("查看全部记录")'),

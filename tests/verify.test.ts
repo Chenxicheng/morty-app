@@ -180,3 +180,28 @@ it('reports a bad base without a Node stack or an accidental green result', () =
   expect(result.stderr).not.toContain('node:internal')
   expect(result.stdout).not.toContain('SKIP')
 })
+
+it('covers session rendering data when only the AiPro history reader changes', () => {
+  expect(selectChecks(['src/providers/aipro/history.ts']).map((step) => step.args)).toEqual([
+    ['exec', 'vitest', 'run', 'tests/providers/aipro', 'tests/sessions', 'tests/token-overview'],
+    ['typecheck:node'],
+    ['lint']
+  ])
+})
+
+it.each(['detail', 'display'])('scopes standalone %s logic to session tests and Node', (name) => {
+  expect(
+    selectChecks(['src/features/sessions/main/' + name + '.ts']).map((step) => step.args)
+  ).toEqual([['exec', 'vitest', 'run', 'tests/sessions'], ['typecheck:node'], ['lint']])
+})
+
+it('suggests scoped inspection targets for the session view and its overlays', () => {
+  const targets = (name: string): string[] =>
+    snapshotTargets(['src/features/sessions/renderer/' + name + '.tsx'])
+  expect(targets('reply')).toEqual(['[aria-label="主会话"]'])
+  expect(targets('find-bar')).toEqual(['[aria-label="查找当前对话"]'])
+  expect(targets('conversation')).toEqual(['[aria-label="主会话"]', '[aria-label="子任务对话"]'])
+  expect(targets('steps')).toEqual(['[data-slot="trace"]'])
+  expect(targets('detail-page')).toEqual(['[aria-label="会话详情"]'])
+  expect(targets('unknown')).toEqual(['main'])
+})

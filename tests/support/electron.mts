@@ -21,12 +21,13 @@ export function isolateProfile(): { home: string; cleanup: () => void } {
 export const loadMorty = (): Promise<unknown> =>
   import(new URL('../../out/main/index.js', import.meta.url).href)
 
+type KeyOptions = { expectFocus?: boolean; modifiers?: Electron.KeyboardInputEvent['modifiers'] }
 type WindowActions = {
   window: BrowserWindow
   read: (expression: string) => Promise<unknown>
   button: (name: string) => string
   click: (name: string) => Promise<unknown>
-  key: (keyCode: string) => void
+  key: (keyCode: string, target: string, options?: KeyOptions) => Promise<void>
   waitFor: (expression: string) => Promise<void>
 }
 
@@ -36,17 +37,32 @@ function windowActions(window: BrowserWindow): WindowActions {
   const button = (name: string): string =>
     `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(name)})`
   const click = (name: string): Promise<unknown> => read(button(name) + '.click()')
-  function key(keyCode: string): void {
-    window.webContents.sendInputEvent({ type: 'keyDown', keyCode })
-    window.webContents.sendInputEvent({ type: 'keyUp', keyCode })
+  async function key(
+    keyCode: string,
+    target: string,
+    { expectFocus = false, modifiers = [] }: KeyOptions = {}
+  ): Promise<void> {
+    window.focus()
+    window.webContents.focus()
+    if (!expectFocus) await read('(' + target + ')?.focus()')
+    await waitFor(
+      'document.hasFocus() && document.activeElement === (' + target + ')',
+      'focus before ' + keyCode
+    )
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+    window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
   }
-  async function waitFor(expression: string): Promise<void> {
+  async function waitFor(expression: string, step = 'window condition'): Promise<void> {
     const deadline = Date.now() + 8000
     do {
       if (await read(expression)) return
       await delay(50)
     } while (Date.now() < deadline)
-    throw new Error('Timed out waiting for ' + expression)
+    const focus = await read(`({
+      role:document.activeElement?.getAttribute('role')??document.activeElement?.tagName,
+      focused:document.hasFocus()
+    })`)
+    throw new Error('Timed out waiting for ' + step + ' ' + JSON.stringify(focus))
   }
   return { window, read, button, click, key, waitFor }
 }

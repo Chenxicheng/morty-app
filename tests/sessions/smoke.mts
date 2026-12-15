@@ -228,11 +228,7 @@ await runSmoke(
     await waitFor(count + "==='41'")
     await click('较早')
     await waitFor(first + "?.innerText.startsWith('回归测试')")
-    window.focus()
-    window.webContents.focus()
-    await read(first + '.focus()')
-    await waitFor(first + '===document.activeElement && document.hasFocus()')
-    key('Space')
+    await key('Space', first)
     await waitFor("document.querySelector('main').innerText.includes('session-21')")
     await read(scroll + '.scrollTop=420')
     const preview = await read(detailRequest)
@@ -321,46 +317,46 @@ await runSmoke(
     await waitFor("document.querySelector('main').innerText.includes('完整结果')")
     const task = "document.querySelector('button[aria-label=分页审查]')"
     assert.equal(await read('!!' + task), true)
-    window.focus()
-    window.webContents.focus()
-    await read(task + '.focus()')
-    await waitFor('document.hasFocus()&&document.activeElement===' + task)
-    key('Space')
+    await key('Space', task)
     await waitFor("document.querySelector('[role=dialog]')?.innerText.includes('子任务结果')")
-    const find =
-      "document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))"
-    await read(find)
-    await waitFor("document.activeElement?.getAttribute('aria-label')==='查找当前对话'")
+    const searchInput = "document.querySelector('input[aria-label=查找当前对话]')"
+    const drawerFind = "document.querySelector('[role=dialog] button[aria-label=查找]')"
+    const shortcut = { modifiers: ['control'] } satisfies Pick<
+      Electron.KeyboardInputEvent,
+      'modifiers'
+    >
+    await key('F', drawerFind, shortcut)
+    await waitFor(searchInput + '===document.activeElement')
     window.webContents.insertText('子任务结果')
     await waitFor("document.querySelector('[role=dialog] [role=status]')?.textContent==='1 / 1'")
-    key('Escape')
+    await key('Escape', searchInput, { expectFocus: true })
     await waitFor(
       "!!document.querySelector('[role=dialog]')&&!document.querySelector('input[aria-label=查找当前对话]')"
     )
-    key('Escape')
+    await key('Escape', drawerFind, { expectFocus: true })
     await waitFor("!document.querySelector('[role=dialog]') && document.activeElement===" + task)
-    await read(find)
-    await waitFor("document.activeElement?.getAttribute('aria-label')==='查找当前对话'")
+    await key('F', task, { ...shortcut, expectFocus: true })
+    await waitFor(searchInput + '===document.activeElement')
     window.webContents.insertText('review')
     await waitFor(
       "document.querySelector('[aria-label=会话详情] [role=status]')?.textContent==='1 / 1'"
     )
-    await read(find)
+    await key('F', searchInput, { ...shortcut, expectFocus: true })
     window.webContents.insertText('SELECT order_id')
     const match = "Array.from(CSS.highlights.get('current-match')??[])[0]?.toString()"
     await waitFor(match + "==='SELECT order_id'")
-    await read(find)
+    await key('F', searchInput, { ...shortcut, expectFocus: true })
     window.webContents.insertText('created_at FROM orders')
     await waitFor(match + "==='created_at\\n\\n  FROM orders'")
-    await read(find)
+    await key('F', searchInput, { ...shortcut, expectFocus: true })
     window.webContents.insertText('mcp__Docs__search_api')
     await waitFor(match + "==='mcp__Docs__search_api'")
-    await read(find)
+    await key('F', searchInput, { ...shortcut, expectFocus: true })
     window.webContents.insertText('复制代码')
     await waitFor(
       "document.querySelector('[aria-label=会话详情] [role=status]')?.textContent==='0 / 0'"
     )
-    key('Escape')
+    await key('Escape', searchInput, { expectFocus: true })
     await appendFile(
       demo,
       JSON.stringify(part('a', 'step', { type: 'text', text: '**刷新正文**' })) + '\n'
@@ -462,8 +458,7 @@ await runSmoke(
     await waitFor("document.querySelector('main').innerText.includes('没有匹配的会话')")
     await click('清除搜索')
     await waitFor(count + "==='43'")
-    await read(button('近 7 天') + '.focus()')
-    key('Space')
+    await key('Space', button('近 7 天'))
     await waitFor(button('近 7 天') + ".getAttribute('aria-pressed')==='true'")
     assert.equal(
       await read('document.activeElement===' + button('近 7 天')),
