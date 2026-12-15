@@ -24,8 +24,10 @@ const tool = z.object({
     metadata: z
       .object({
         taskId: z.string().optional(),
+        exitCode: z.number().int().optional().catch(undefined),
         display: z
           .object({
+            exitCode: z.number().int().optional().catch(undefined),
             result: z.object({ path: z.string(), patch: z.string() }).nullish().catch(null)
           })
           .optional()
@@ -34,8 +36,15 @@ const tool = z.object({
   })
 })
 const identity = z.object({ id: z.string(), sessionId: z.string(), messageId: z.string() })
+const reasoning = z.object({
+  type: z.literal('reasoning'),
+  id: z.string(),
+  text: z.string(),
+  time: z.object({ start: timestamp, end: timestamp }).optional().catch(undefined)
+})
 const part = z.discriminatedUnion('type', [
   identity.extend({ type: z.literal('text'), text: z.string() }),
+  identity.extend(reasoning.shape),
   identity.extend(tool.shape)
 ])
 const run = z.object({
@@ -52,7 +61,7 @@ const record = z.discriminatedUnion('type', [
   z.object({ type: z.literal('part.put'), part }),
   z.object({ type: z.literal('message.clear-parts'), messageId: z.string() })
 ])
-type Part = { type: 'text'; text: string } | z.infer<typeof tool>
+type Part = { type: 'text'; text: string } | z.infer<typeof tool> | z.infer<typeof reasoning>
 type HistoryMessage = z.infer<typeof message> & { parts: Part[] }
 export type Thread = { taskId?: string; runs: z.infer<typeof run>[]; messages: HistoryMessage[] }
 export type History = { revision: string; threads: Thread[] }
@@ -94,7 +103,9 @@ export async function readHistory(
       p.id,
       p.type === 'tool'
         ? { type: p.type, tool: p.tool, callId: p.callId, state: p.state }
-        : { type: p.type, text: p.text }
+        : p.type === 'reasoning'
+          ? { type: p.type, id: p.id, text: p.text, time: p.time }
+          : { type: p.type, text: p.text }
     )
     parts.set(p.messageId, group)
   })

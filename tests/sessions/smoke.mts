@@ -5,7 +5,7 @@ import { isolateProfile, runSmoke } from '../support/electron.mts'
 
 const profile = isolateProfile()
 const { home } = profile
-const root = join(home, '.config', 'aipro')
+const root = join(home, '.cache', 'aipro')
 const logs = join(root, 'sessions')
 const metadata = join(root, 'storage', 'session', 'demo')
 await mkdir(logs, { recursive: true })
@@ -92,11 +92,20 @@ const events = [
   prompt,
   part('u', 'q', { type: 'text', text: '**原始提问**' }),
   answer,
+  part('think', 'step', {
+    type: 'reasoning',
+    text: '思考正文不参与查找 review',
+    time: { start: 10, end: 1810 }
+  }),
   part('s', 'step', {
     type: 'tool',
     callId: 'skill',
     tool: 'Skill',
-    state: { status: 'completed', input: { name: 'review' }, output: '1\n2\n3\n4\n5\n6\n完整结果' }
+    state: {
+      status: 'completed',
+      input: { name: 'review' },
+      output: 'x'.repeat(400) + '\nline'.repeat(40) + '\n完整结果'
+    }
   }),
   ...['mcp__Docs__search_api', 'mcp__Docs__search_api', 'mcp__Local__search_api'].map((tool, i) =>
     part('mcp-' + i, 'step', {
@@ -106,6 +115,23 @@ const events = [
       state: { status: 'completed', input: { query: 'orders' }, output: 'ok' }
     })
   ),
+  part('shell', 'step', {
+    type: 'tool',
+    callId: 'bash',
+    tool: 'Bash',
+    state: {
+      status: 'error',
+      input: { command: 'pnpm check', timeout: 1500 },
+      error: 'missing file',
+      metadata: { exitCode: 1 }
+    }
+  }),
+  part('cancel', 'step', {
+    type: 'tool',
+    callId: 'cancelled',
+    tool: 'Bash',
+    state: { status: 'cancelled', input: { command: 'pnpm run demo' } }
+  }),
   part('edit', 'step', {
     type: 'tool',
     callId: 'edit',
@@ -173,6 +199,13 @@ const taskEvents = [
       }
     }
   },
+  part('r', 'step', { type: 'reasoning', text: '检查分页范围' }),
+  part('child-tool', 'step', {
+    type: 'tool',
+    tool: 'Read',
+    callId: 'child-read',
+    state: { status: 'completed', input: { path: 'page.ts' }, output: 'child result' }
+  }),
   part('a', 'step', { type: 'text', text: '子任务结果' })
 ]
 await writeFile(
@@ -283,7 +316,15 @@ await runSmoke(
     await waitFor(
       "document.querySelector('[data-slot=trace-collapsible-content]')?.innerText.includes('mcp__Local__search_api')"
     )
-    assert.equal(await read("document.querySelector('main').innerText.includes('完整结果')"), false)
+    const thinking = "document.querySelector('button[data-thinking]')"
+    assert.equal(await read(thinking + "?.getAttribute('aria-expanded')"), 'false')
+    await key('Space', thinking)
+    await waitFor("document.querySelector('main').innerText.includes('思考正文不参与查找')")
+    const tools = "document.querySelectorAll('main [data-slot=tool-call]')"
+    assert.equal(await read(tools + '.length'), 8)
+    assert.equal(await read(tools + "[5].innerText.includes('已取消')"), true)
+    assert.equal(await read(tools + "[4].innerText.includes('退出码 1')"), true)
+    assert.equal(await read(tools + "[4].innerText.includes('pnpm check')"), true)
     assert.equal(await read("document.querySelectorAll('[data-slot=diff-viewer]').length"), 1)
     assert.equal(await read("document.querySelector('main').innerText.includes('未应用')"), true)
     window.setSize(1400, 800)
@@ -293,12 +334,58 @@ await runSmoke(
     await waitFor("!!document.querySelector('[data-slot=diff-viewer-split-line]')")
     window.setSize(1024, 640)
     await waitFor("!!document.querySelector('[data-slot=diff-viewer-line]')")
-    await click('展开完整输出')
-    await waitFor("document.querySelector('main').innerText.includes('完整结果')")
+    const outputBlock = tools + "[0].querySelector('pre[aria-label=输出]')"
+    await read(tools + "[0].scrollIntoView({block:'center'})")
+    await waitFor(outputBlock + "?.textContent.endsWith('完整结果')", 'visible output loaded')
+    await key('Right', outputBlock)
+    await waitFor(outputBlock + '.scrollLeft>0', 'horizontal tool scrolling')
+    await key('PageDown', outputBlock, { expectFocus: true })
+    await waitFor(outputBlock + '.scrollTop>0', 'vertical tool scrolling')
+    const copyOutput = tools + "[0].querySelector('button[title=复制输出]')"
+    assert.equal(
+      await read(`((block, button) => {
+        const bounds = block.getBoundingClientRect()
+        const copy = button.getBoundingClientRect()
+        return copy.right < bounds.left + block.clientWidth && copy.top >= bounds.top
+      })(${outputBlock}, ${copyOutput})`),
+      true,
+      'copy control stays inside the output viewport to the left of its scrollbar'
+    )
+    await read(
+      "Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async value=>{window.copiedCode=value}}});true"
+    )
+    await mouseClick(copyOutput)
+    await waitFor('window.copiedCode===' + outputBlock + '.textContent', 'copy whole tool result')
+    await read('delete navigator.clipboard')
+    assert.equal(
+      await read(
+        '((p)=>p.scrollHeight>p.clientHeight && p.scrollWidth>p.clientWidth && p.clientHeight<=244)(' +
+          outputBlock +
+          ')'
+      ),
+      true
+    )
+    assert.equal(
+      await read("document.querySelector('main').innerText.includes('展开完整输出')"),
+      false
+    )
+    await key('Space', tools + "[0].querySelector('button')")
+    await waitFor(tools + "[0].querySelector('button').getAttribute('aria-expanded')==='false'")
+    await key('Space', tools + "[0].querySelector('button')")
+    await waitFor(outputBlock + "?.textContent.endsWith('完整结果')", 'reopened tool output')
     const task = "document.querySelector('button[aria-label=分页审查]')"
     assert.equal(await read('!!' + task), true)
     await key('Space', task)
     await waitFor("document.querySelector('[role=dialog]')?.innerText.includes('子任务结果')")
+    await key(
+      'Space',
+      "document.querySelector('[role=dialog] [data-slot=trace-collapsible-trigger]')"
+    )
+    await waitFor(
+      "document.querySelector('[role=dialog] [data-slot=tool-call]')?.innerText.includes('child result')"
+    )
+    await key('Space', "document.querySelector('[role=dialog] button[data-thinking]')")
+    await waitFor("document.querySelector('[role=dialog]').innerText.includes('检查分页范围')")
     const searchInput = "document.querySelector('input[aria-label=查找当前对话]')"
     const drawerFind = "document.querySelector('[role=dialog] button[aria-label=查找]')"
     const shortcut = { modifiers: ['control'] } satisfies Pick<

@@ -72,6 +72,34 @@ async function writeSession(
     )
     if (!step) {
       records.push(
+        part(assistant, 'thought', {
+          type: 'reasoning',
+          text: '先核对列表页码和滚动位置，再检查详情返回时是否保留列表实例。',
+          time: { start: time, end: time + 2300 }
+        }),
+        part(assistant, 'shell', {
+          type: 'tool',
+          tool: 'Bash',
+          callId: 'shell',
+          state: {
+            status: 'error',
+            input: { command: 'pnpm test --filter session-navigation', timeout: 30000 },
+            error: [
+              '检查会话列表的返回位置',
+              '期望第 3 页，实际第 1 页',
+              ...Array.from(
+                { length: 14 },
+                (_, i) =>
+                  '  ' +
+                  (i + 1) +
+                  '  ' +
+                  'session-navigation.test.ts  /  ' +
+                  'return-to-list  '.repeat(9)
+              )
+            ].join('\n'),
+            metadata: { exitCode: 1 }
+          }
+        }),
         part(assistant, 'review', {
           type: 'tool',
           callId: 'skill',
@@ -163,6 +191,21 @@ async function writeSession(
       question(0, midnight + 2000, taskId),
       part('question-0', 'input', { type: 'text', text: '核对从详情返回后的列表位置。' }),
       message(id, 0, midnight + 3000, taskId),
+      part('research-0', 'thought', {
+        type: 'reasoning',
+        text: '对比返回前后的页码。',
+        time: { start: midnight + 3000, end: midnight + 3550 }
+      }),
+      part('research-0', 'read', {
+        type: 'tool',
+        tool: 'Read',
+        callId: 'child-read',
+        state: {
+          status: 'completed',
+          input: { path: 'sessions-page.tsx' },
+          output: '列表页码由当前页面保存。'
+        }
+      }),
       part('research-0', 'reply', {
         type: 'text',
         text: '已确认列表重新挂载会重置页码。建议保留列表实例和滚动容器。'
@@ -191,7 +234,7 @@ async function writeSession(
 }
 
 export async function seedFixtures(home: string, scenario: Scenario): Promise<void> {
-  const root = join(home, '.config', 'aipro')
+  const root = join(home, '.cache', 'aipro')
   const logs = join(root, 'sessions')
   await mkdir(logs, { recursive: true })
   if (scenario === 'empty') return

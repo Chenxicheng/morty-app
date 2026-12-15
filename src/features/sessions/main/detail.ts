@@ -58,6 +58,16 @@ function groupTurns(
       }
       if (progress.trim()) turn.steps.push({ type: 'progress', text: progress })
       progress = ''
+      if (p.type === 'reasoning') {
+        if (p.text.trim())
+          turn.steps.push({
+            type: 'reasoning',
+            id: m.id + '/' + p.id,
+            text: p.text,
+            durationMs: p.time && p.time.end >= p.time.start ? p.time.end - p.time.start : undefined
+          })
+        continue
+      }
       const run = runs.get(p.callId)
       const id = run?.id ?? p.state.metadata?.taskId
       const child = id ? children.get(id) : undefined

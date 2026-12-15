@@ -29,11 +29,16 @@ export type ToolStep = {
   callId: string
   name: string
   skill: boolean
+  command?: string
+  exitCode?: number
+  summary?: string
   input: string
   output: string
-  more: boolean
   outputVersion?: string
   status: string
   patch?: string
 }
-export type DetailStep = ToolStep | { type: 'progress'; text: string }
+export type DetailStep =
+  | ToolStep
+  | { type: 'progress'; text: string }
+  | { type: 'reasoning'; id: string; text: string; durationMs?: number }

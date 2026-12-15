@@ -8,7 +8,7 @@ import { it, expect } from 'vitest'
 it('returns only counts or a failure category for private session records', () => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'morty-summary-')))
   const marker = randomUUID()
-  const sessions = join(home, '.config', 'aipro', 'sessions')
+  const sessions = join(home, '.cache', 'aipro', 'sessions')
   const file = join(sessions, marker + '.jsonl')
   const run = (): SpawnSyncReturns<string> =>
     spawnSync(process.execPath, ['--experimental-strip-types', 'tests/support/audit-history.mts'], {

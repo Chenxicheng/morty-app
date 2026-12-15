@@ -24,7 +24,7 @@ const sessionQuery = z.strictObject({
 })
 
 export function registerUsage(isTrustedSender: (event: IpcMainInvokeEvent) => boolean): void {
-  const root = join(app.getPath('home'), '.config', 'aipro')
+  const root = join(app.getPath('home'), '.cache', 'aipro')
   const load = createAiproProvider(join(root, 'sessions'), join(root, 'storage', 'session'))
   let snapshot: Snapshot | undefined
   let today = ''

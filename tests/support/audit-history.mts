@@ -15,7 +15,7 @@ const {
   resolve('src/features/sessions/main/detail.ts'),
   options
 )
-const load = createAiproProvider(join(homedir(), '.config', 'aipro', 'sessions'))
+const load = createAiproProvider(join(homedir(), '.cache', 'aipro', 'sessions'))
 try {
   const { sessions } = await load()
   const counters = {

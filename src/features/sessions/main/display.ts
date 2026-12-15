@@ -11,20 +11,27 @@ export function displayTool(call: Call): ToolStep {
   const skill = call.tool.toLowerCase() === 'skill'
   const name = skill && typeof state.input.name === 'string' ? state.input.name : call.tool
   const full = outputFor(call)
-  const start = Array.from(full.slice(0, 1200)).slice(0, 600).join('')
-  const output = start.match(/^(?:[^\n]*\n){5}[^\n]*(?=\n)/)?.[0] ?? start
-  const input = JSON.stringify(state.input, null, 2)
+  const deferred =
+    full.length > 1200 || Array.from(full).length > 600 || full.split('\n', 7).length > 6
+  const { command, ...parameters } = state.input
+  const shell = /^(bash|shell)$/i.test(call.tool) && typeof command === 'string'
+  const input = JSON.stringify(shell ? parameters : state.input, null, 2)
+  const { filePath, path, query, pattern, url, description } = state.input
+  const summary = [filePath, path, query, pattern, url, description].find(
+    (value): value is string => typeof value === 'string' && !!value.trim()
+  )
   return {
     type: 'tool',
     callId: call.callId,
     name,
     skill,
+    summary: shell ? undefined : summary?.slice(0, 160),
+    command: shell ? command : undefined,
+    exitCode: state.metadata?.exitCode ?? state.metadata?.display?.exitCode,
     status: state.status,
     input: input === '{}' ? '' : input,
-    output,
-    more: full.length > output.length,
-    outputVersion:
-      full.length > output.length ? createHash('sha256').update(full).digest('hex') : undefined,
+    output: deferred ? '' : full,
+    outputVersion: deferred ? createHash('sha256').update(full).digest('hex') : undefined,
     patch: state.metadata?.display?.result?.patch
   }
 }

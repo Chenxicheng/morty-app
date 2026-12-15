@@ -135,3 +135,35 @@ it('keeps invalid user dates away from the renderer', async () => {
   await load()
   expect((await load.history('s'))?.threads[0].messages.map((m) => m.id)).toEqual(['reply'])
 })
+
+it('keeps the latest reasoning text in place and discards cleared content and provider echoes', async () => {
+  const load = await fixture()
+  const thought = (id: string, text: string): object => ({
+    type: 'part.put',
+    part: {
+      type: 'reasoning',
+      id,
+      sessionId: 's',
+      messageId: 'reply',
+      text,
+      time: { start: 4, end: 1254 },
+      providerEcho: 'never expose'
+    }
+  })
+  await save('thoughts', [
+    header,
+    message(input),
+    message(reply),
+    thought('old', 'discarded'),
+    { type: 'message.clear-parts', messageId: 'reply' },
+    thought('r', 'draft'),
+    text('reply', 'answer'),
+    thought('r', 'final')
+  ])
+  await load()
+  const history = await load.history('s')
+  expect(history?.threads[0].messages[1].parts).toEqual([
+    { type: 'reasoning', id: 'r', text: 'final', time: { start: 4, end: 1254 } },
+    { type: 'text', text: 'answer' }
+  ])
+})

@@ -169,7 +169,7 @@ it('reconciles file-backed overview, sessions and turns including child usage an
   const home = await realpath(await mkdtemp(join(tmpdir(), 'morty-reports-')))
   onTestFinished(() => rm(home, { recursive: true, force: true }))
   await seedFixtures(home, 'normal')
-  const root = join(home, '.config', 'aipro')
+  const root = join(home, '.cache', 'aipro')
   const load = createAiproProvider(join(root, 'sessions'), join(root, 'storage', 'session'))
   const { sessions } = await load()
   const histories = await Promise.all(sessions.map((s) => load.history(s.id)))

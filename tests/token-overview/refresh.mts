@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isolateProfile, runSmoke } from '../support/electron.mts'
 
 const profile = isolateProfile()
-const sessions = join(profile.home, '.config', 'aipro', 'sessions')
+const sessions = join(profile.home, '.cache', 'aipro', 'sessions')
 await mkdir(sessions, { recursive: true })
 const log = join(sessions, 'refresh.jsonl')
 const created = Date.now()

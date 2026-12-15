@@ -63,7 +63,7 @@ it('reports the main model, includes each delegated task once and applies cache 
   expect(fallback.turns[0].total).toBe(12840)
 })
 
-it('merges continuations and retains ordered progress and original tool previews', () => {
+it('merges continuations and retains ordered progress and deferred tool outputs', () => {
   const tool = {
     ...call,
     tool: 'Skill',
@@ -99,8 +99,8 @@ it('merges continuations and retains ordered progress and original tool previews
         type: 'tool',
         name: 'review',
         skill: true,
-        output: 'one\ntwo\nthree\nfour\nfive\nsix',
-        more: true
+        output: '',
+        outputVersion: expect.any(String)
       }
     ]
   })
@@ -122,9 +122,9 @@ it('only reveals the requested original output, preserving Unicode and both leng
   }))
   const history = { revision: 'v', threads: [{ messages: [user, { ...answer, parts }], runs: [] }] }
   expect(sessionDetail(history, false).turns[0].steps).toMatchObject([
-    { more: false, output: results[0] },
-    { more: true, output: '1\n2\n3\n4\n5\n6' },
-    { more: true, output: '🟢'.repeat(600) }
+    { output: results[0] },
+    { outputVersion: expect.any(String), output: '' },
+    { outputVersion: expect.any(String), output: '' }
   ])
   expect(toolOutput(history, '2')).toBe('🟢'.repeat(600) + 'extra password=private')
   expect(toolOutput(history, '2', 'unknown')).toBeNull()
@@ -180,4 +180,71 @@ it('keeps a task with no known dispatch accessible without guessing a parent tur
   )
   expect(result.turns[0]).toMatchObject({ tasks: [], total: 8640 })
   expect(result.unassigned).toMatchObject([{ id: 'job', total: 4200 }])
+})
+
+it('keeps thinking in sequence in the main thread and child without changing answers or token totals', () => {
+  const thought = {
+    type: 'reasoning' as const,
+    id: 'r',
+    text: '**Check**',
+    time: { start: 10, end: 1450 }
+  }
+  const thread: Thread = {
+    runs: [],
+    messages: [
+      user,
+      {
+        ...answer,
+        parts: [
+          thought,
+          { ...call, tool: 'Read' },
+          { ...thought, id: 'empty', text: '   ' },
+          ...answer.parts
+        ]
+      }
+    ]
+  }
+  const detail = sessionDetail(
+    { revision: 'v', threads: [thread, { ...thread, taskId: 'job' }] },
+    false
+  )
+  for (const turn of [detail.turns[0], detail.tasks[0].turns[0]]) {
+    expect(turn).toMatchObject({
+      answer: 'Result',
+      total: 8640,
+      steps: [
+        { type: 'reasoning', text: '**Check**', durationMs: 1440 },
+        { type: 'tool', name: 'Read' }
+      ]
+    })
+  }
+})
+
+it('preserves the recorded shell exit code independently of the tool status', () => {
+  const shell = {
+    ...call,
+    tool: 'Bash',
+    state: {
+      status: 'completed',
+      input: { command: 'git diff --exit-code', timeout: 1500 },
+      output: 'diff',
+      metadata: { exitCode: 1 }
+    }
+  }
+  const parts = [
+    shell,
+    { ...call, tool: 'Read', state: { ...call.state, input: { filePath: 'one.ts' } } }
+  ]
+  const view = sessionDetail(
+    { revision: 'v', threads: [{ runs: [], messages: [user, { ...answer, parts }] }] },
+    false
+  )
+  expect(view.turns[0].steps[0]).toMatchObject({
+    command: 'git diff --exit-code',
+    exitCode: 1,
+    status: 'completed',
+    input: JSON.stringify({ timeout: 1500 }, null, 2)
+  })
+  expect(view.turns[0].steps[1]).toMatchObject({ summary: 'one.ts' })
+  expect(view.turns[0].steps[1]).not.toHaveProperty('exitCode', 0)
 })

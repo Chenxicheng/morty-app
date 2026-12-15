@@ -66,7 +66,13 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<'div'>): R
   )
 }
 
-function CodeBlockCopyButton({ value }: { value: string }): React.JSX.Element {
+function CodeBlockCopyButton({
+  value,
+  iconLabel
+}: {
+  value: string
+  iconLabel?: string
+}): React.JSX.Element {
   const [result, setResult] = React.useState<'已复制' | '复制失败'>()
   const timer = React.useRef<number>(undefined)
   React.useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -80,7 +86,13 @@ function CodeBlockCopyButton({ value }: { value: string }): React.JSX.Element {
     timer.current = window.setTimeout(() => setResult(undefined), 2000)
   }
   return (
-    <Button variant="ghost" size="xs" className="min-w-20 text-muted-foreground" onClick={copy}>
+    <Button
+      variant="ghost"
+      size={iconLabel ? 'icon-xs' : 'xs'}
+      className={cn('text-muted-foreground', !iconLabel && 'min-w-20')}
+      title={iconLabel && (result ?? iconLabel)}
+      onClick={copy}
+    >
       {result === '已复制' ? (
         <Check />
       ) : result === '复制失败' ? (
@@ -88,7 +100,9 @@ function CodeBlockCopyButton({ value }: { value: string }): React.JSX.Element {
       ) : (
         <Copy />
       )}
-      <span aria-live="polite">{result ?? '复制代码'}</span>
+      <span className={iconLabel ? 'sr-only' : undefined} aria-live="polite">
+        {result ?? iconLabel ?? '复制代码'}
+      </span>
     </Button>
   )
 }

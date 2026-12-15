@@ -5,7 +5,7 @@ import { isolateProfile, runSmoke } from '../support/electron.mts'
 
 const profile = isolateProfile()
 const { home } = profile
-const sessions = join(home, '.config', 'aipro', 'sessions')
+const sessions = join(home, '.cache', 'aipro', 'sessions')
 const log = join(sessions, 'fixture.jsonl')
 const event = {
   type: 'message.put',
@@ -26,7 +26,7 @@ const records = Array.from({ length: 11 }, (_, i) =>
 await runSmoke(profile, async ({ read, click, mouseClick, button, key, waitFor }) => {
   const total = "document.querySelector('.usage-overview dd')?.textContent"
   await waitFor(
-    "document.querySelector('[role=alert]')?.textContent.includes('~/.config/aipro/sessions')"
+    "document.querySelector('[role=alert]')?.textContent.includes('~/.cache/aipro/sessions')"
   )
   await mkdir(sessions, { recursive: true })
   await writeFile(log, records.join('\n') + '\n')
