@@ -36,7 +36,7 @@ pnpm build:win
 
 产物位置和目标架构见[打包配置](electron-builder.yml)。内部验收包可能触发系统的未知开发者提示；跨平台打包后仍需在目标系统验收安装和启动。
 
-Windows 安装包建议在 Windows x64 构建。推送版本标签后，[安装包构建流程](.github/workflows/release-build.yml)分别在 macOS 和 Windows 上构建并保存产物。附件传送与公开发布分开执行，见[版本发布](docs/rules/commands.md#版本发布)。
+Windows 安装包建议在 Windows x64 构建。发布候选在代码检查的同一台 Mac 上生成 DMG。推送版本标签后，[安装包构建流程](.github/workflows/release-build.yml)核验并复用该文件，同时生成 Windows 安装包。通过 `jingdi/aipro-token` 分支将安装包传入已有草稿，公开发布单独执行，见[版本发布](docs/rules/commands.md#版本发布)。
 
 ## UI 基础
 
