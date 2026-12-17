@@ -1,6 +1,13 @@
 name: Code checks
 on:
   workflow_call:
+    inputs:
+      package_mac:
+        type: boolean
+        default: false
+      reuse_checks:
+        type: boolean
+        default: false
   push:
     branches: ['**']
     tags-ignore: ['v*']
@@ -18,6 +25,8 @@ jobs:
 
   check:
     runs-on: macos-latest
+    env:
+      PACKAGE_MAC: ${{ inputs.package_mac || (github.event_name == 'push' && github.ref_type == 'branch' && startsWith(github.event.head_commit.message, 'chore(release):')) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -25,5 +34,24 @@ jobs:
           node-version: 24
       - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: node tests/support/run-electron.mjs smoke tests/token-overview/refresh.mts
+      - if: inputs.reuse_checks
+        run: pnpm build
+      - if: ${{ !inputs.reuse_checks }}
+        run: pnpm check
+      - if: ${{ !inputs.reuse_checks }}
+        run: node tests/support/run-electron.mjs smoke tests/token-overview/refresh.mts
+      - if: env.PACKAGE_MAC == 'true'
+        run: pnpm exec electron-builder --mac --arm64 --publish never
+      - if: env.PACKAGE_MAC == 'true'
+        run: node tests/support/release-cli.mts manifest mac
+      - if: env.PACKAGE_MAC == 'true'
+        run: pnpm test:mcp
+      - if: env.PACKAGE_MAC == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.package_mac && 'morty-mac' || 'morty-mac-candidate' }}
+          path: |
+            dist/morty-*-arm64.dmg
+            dist/manifest.json
+          if-no-files-found: error
+          compression-level: 0

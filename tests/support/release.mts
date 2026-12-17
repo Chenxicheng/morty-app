@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const origin = z.object({ full_name: z.string() })
 const workflow = z.object({
+  id: z.number().int().positive().optional(),
   head_sha: z.string(),
   head_branch: z.string().nullable(),
   repository: origin,
@@ -16,13 +17,9 @@ const workflow = z.object({
   path: z.string()
 })
 type Decision = 'reuse' | 'wait' | 'run'
+type CheckPlan = { code: Decision; docs: Decision; codeRunId?: number }
 
-export function checkPlan(
-  runs: unknown,
-  repo: string,
-  sha: string,
-  branches: string[]
-): Record<'code' | 'docs', Decision> {
+export function checkPlan(runs: unknown, repo: string, sha: string, branches: string[]): CheckPlan {
   const candidates = workflow
     .array()
     .catch([])
@@ -36,12 +33,24 @@ export function checkPlan(
         r.head_branch &&
         branches.includes(r.head_branch)
     )
-  function decide(name: string): Decision {
+  function decide(name: 'code' | 'docs'): { decision: Decision; id?: number } {
     const matching = candidates.filter((r) => r.path === '.github/workflows/' + name + '.yml')
-    if (matching.some((r) => r.status === 'completed' && r.conclusion === 'success')) return 'reuse'
-    return matching.some((r) => r.status !== 'completed') ? 'wait' : 'run'
+    const passed = matching.find((r) => r.status === 'completed' && r.conclusion === 'success')
+    if (passed) return { decision: 'reuse', id: passed.id }
+    return { decision: matching.some((r) => r.status !== 'completed') ? 'wait' : 'run' }
   }
-  return { code: decide('code'), docs: decide('docs') }
+  const code = decide('code')
+  return { code: code.decision, docs: decide('docs').decision, codeRunId: code.id }
+}
+
+export function candidateRun(response: unknown, runId: number, sha: string): number | undefined {
+  const candidate = z.object({
+    name: z.literal('morty-mac-candidate'),
+    expired: z.boolean(),
+    workflow_run: z.object({ id: z.literal(runId), head_sha: z.literal(sha) })
+  })
+  const { artifacts } = z.object({ artifacts: candidate.array().max(1) }).parse(response)
+  return artifacts[0]?.expired === false ? runId : undefined
 }
 
 const suffix = { mac: 'arm64.dmg', win: 'x64-setup.exe' }
@@ -81,6 +90,21 @@ export function createManifest(
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(info) + '\n')
 }
 
+export function verifyInstaller(
+  dir: string,
+  target: Platform,
+  version: string,
+  sha: string
+): Installer {
+  const expected = manifest.parse(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')))
+  if (expected.version !== version || expected.sha !== sha)
+    throw new Error('Version or commit does not match manifest')
+  const file = installer(dir, target, expected.version, expected.sha)
+  if (expected.name !== file.name || expected.digest !== file.digest)
+    throw new Error('Installer does not match manifest: ' + file.name)
+  return file
+}
+
 export function prepareUpload(
   dir: string,
   { repo, runId, draftId }: Transfer,
@@ -116,15 +140,7 @@ export function prepareUpload(
   const pending: Installer[] = []
   for (const target of ['mac', 'win'] as const) {
     const folder = join(dir, 'morty-' + target)
-    const expected = manifest.parse(JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8')))
-    const file = installer(folder, target, version, sha)
-    if (
-      expected.name !== file.name ||
-      expected.sha !== sha ||
-      expected.version !== version ||
-      expected.digest !== file.digest
-    )
-      throw new Error('Installer does not match manifest: ' + file.name)
+    const file = verifyInstaller(folder, target, version, sha)
     const existing = release.assets.find((a) => a.name === file.name)
     if (!existing) pending.push(file)
     else if (existing.state !== 'uploaded' || existing.digest !== file.digest)
@@ -140,12 +156,13 @@ export async function checkRuns(
   list: () => Promise<unknown>,
   interval = 10000,
   attempts = 13
-): Promise<Record<'code' | 'docs', Decision>> {
+): Promise<CheckPlan> {
   for (let i = 0; i < attempts; i++) {
     const runs = await list().catch(() => [])
     const status = checkPlan(runs, repo, sha, branches)
     if (i + 1 === attempts || (status.code !== 'wait' && status.docs !== 'wait')) {
       return {
+        codeRunId: status.codeRunId,
         code: status.code === 'reuse' ? 'reuse' : 'run',
         docs: status.docs === 'reuse' ? 'reuse' : 'run'
       }

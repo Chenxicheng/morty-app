@@ -1,0 +1,55 @@
+name: Transfer installers to draft
+
+on:
+  deployment:
+
+permissions:
+  contents: read
+
+jobs:
+  transfer:
+    if: >-
+      github.event.deployment.ref == 'jingdi/aipro-token' &&
+      github.event.deployment.task == 'transfer-installers' &&
+      github.event.deployment.environment == 'morty-release-draft' &&
+      github.event.deployment.production_environment == false
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      deployments: write
+    env:
+      BUILD_RUN_ID: ${{ github.event.deployment.payload.build_run_id }}
+      DRAFT_ID: ${{ github.event.deployment.payload.draft_id }}
+    steps:
+      - name: Validate build and draft IDs
+        run: |
+          [[ "$BUILD_RUN_ID" =~ ^[1-9][0-9]*$ && "$DRAFT_ID" =~ ^[1-9][0-9]*$ ]]
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --prod --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          pattern: morty-*
+          path: artifacts
+          digest-mismatch: error
+      - run: node tests/support/release-cli.mts transfer
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Report draft transfer status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT_ID: ${{ github.event.deployment.id }}
+          STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT_ID/statuses" \
+            -f state="$STATE" -F auto_inactive=false \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent

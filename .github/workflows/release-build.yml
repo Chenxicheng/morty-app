@@ -3,29 +3,19 @@ name: Release installers
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
-    inputs:
-      build_run_id:
-        description: Successful release installer run ID
-        required: true
-        type: string
-      draft_id:
-        description: Existing draft release ID
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 jobs:
   checks:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     outputs:
       code: ${{ steps.plan.outputs.code }}
+      mac_run: ${{ steps.plan.outputs.mac_run }}
       docs: ${{ steps.plan.outputs.docs }}
     steps:
       - uses: actions/checkout@v6
@@ -39,11 +29,34 @@ jobs:
         run: node tests/support/release-cli.mts checks
         env:
           GH_TOKEN: ${{ github.token }}
+      - if: steps.plan.outputs.mac_run
+        uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.plan.outputs.mac_run }}
+          name: morty-mac-candidate
+          path: dist
+          digest-mismatch: error
+      - if: steps.plan.outputs.mac_run
+        id: verify
+        run: node tests/support/release-cli.mts verify-mac
+      - if: steps.plan.outputs.mac_run
+        uses: actions/upload-artifact@v7
+        with:
+          name: morty-mac
+          path: |
+            dist/${{ steps.verify.outputs.name }}
+            dist/manifest.json
+          if-no-files-found: error
+          compression-level: 0
 
   code:
     needs: checks
-    if: needs.checks.outputs.code != 'reuse'
+    if: needs.checks.outputs.mac_run == ''
     uses: ./.github/workflows/code.yml
+    with:
+      package_mac: true
+      reuse_checks: ${{ needs.checks.outputs.code == 'reuse' }}
 
   docs:
     needs: checks
@@ -54,19 +67,9 @@ jobs:
     needs: [checks, code, docs]
     if: >-
       !cancelled() && needs.checks.result == 'success' &&
-      (needs.checks.outputs.code == 'reuse' || needs.code.result == 'success') &&
+      (needs.checks.outputs.mac_run != '' || needs.code.result == 'success') &&
       (needs.checks.outputs.docs == 'reuse' || needs.docs.result == 'success')
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-latest
-            target: mac
-            installer: dist/morty-*-arm64.dmg
-          - runner: windows-latest
-            target: win
-            installer: dist/morty-*-x64-setup.exe
-    runs-on: ${{ matrix.runner }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -74,40 +77,13 @@ jobs:
           node-version: 24
       - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build:${{ matrix.target }}
-      - run: node tests/support/release-cli.mts manifest ${{ matrix.target }}
+      - run: pnpm build:win
+      - run: node tests/support/release-cli.mts manifest win
       - uses: actions/upload-artifact@v7
         with:
-          name: morty-${{ matrix.target }}
+          name: morty-win
           path: |
-            ${{ matrix.installer }}
+            dist/morty-*-x64-setup.exe
             dist/manifest.json
           if-no-files-found: error
           compression-level: 0
-
-  transfer:
-    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: pnpm/action-setup@v6
-      - run: pnpm install --prod --frozen-lockfile --ignore-scripts
-      - uses: actions/download-artifact@v8
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.build_run_id }}
-          pattern: morty-*
-          path: artifacts
-      - run: node tests/support/release-cli.mts transfer
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_RUN_ID: ${{ inputs.build_run_id }}
-          DRAFT_ID: ${{ inputs.draft_id }}

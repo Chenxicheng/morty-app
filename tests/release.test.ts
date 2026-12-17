@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it, expect, afterEach } from 'vitest'
 import {
+  candidateRun,
   checkPlan,
   checkRuns,
   createManifest,
   prepareUpload,
+  verifyInstaller,
   transferInstallers
 } from './support/release.mts'
 
@@ -209,4 +211,45 @@ it('stops before the next upload if the draft is published during transfer', asy
     })
   ).rejects.toThrow()
   expect(uploaded).toHaveLength(1)
+})
+
+it('selects the successful code run for this branch SHA, even when docs are still pending', async () => {
+  const runs = [
+    { ...run, id: 7, head_sha: 'b'.repeat(40) },
+    { ...run, id: 8, conclusion: 'failure' },
+    { ...run, id: 9, head_branch: tag },
+    { ...run, id: 10, path: '.github/workflows/docs.yml', status: 'queued', conclusion: null },
+    { ...run, id: 11 }
+  ]
+  expect(await checkRuns(repo, sha, branches, async () => runs, 0, 1)).toEqual({
+    code: 'reuse',
+    docs: 'run',
+    codeRunId: 11
+  })
+})
+
+it('falls back for missing or expired DMGs and refuses a mismatched source', () => {
+  const candidate = {
+    name: 'morty-mac-candidate',
+    expired: false,
+    workflow_run: { id: 11, head_sha: sha }
+  }
+  expect(candidateRun({ artifacts: [candidate] }, 11, sha)).toBe(11)
+  expect(candidateRun({ artifacts: [] }, 11, sha)).toBeUndefined()
+  expect(candidateRun({ artifacts: [{ ...candidate, expired: true }] }, 11, sha)).toBeUndefined()
+  expect(() => candidateRun({ artifacts: [candidate] }, 12, sha)).toThrow()
+  expect(() => candidateRun({ artifacts: [candidate] }, 11, 'b'.repeat(40))).toThrow()
+  expect(() =>
+    candidateRun({ artifacts: [{ ...candidate, name: 'unrelated' }] }, 11, sha)
+  ).toThrow()
+})
+
+it('checks the candidate version, SHA, name and bytes before promoting the DMG', () => {
+  const mac = join(artifacts(), 'morty-mac')
+  const name = 'morty-0.2.0-arm64.dmg'
+  expect(verifyInstaller(mac, 'mac', version, sha).name).toBe(name)
+  expect(() => verifyInstaller(mac, 'mac', version, 'b'.repeat(40))).toThrow(/manifest/)
+  expect(() => verifyInstaller(mac, 'mac', '0.3.0', sha)).toThrow(/manifest/)
+  writeFileSync(join(mac, name), 'changed')
+  expect(() => verifyInstaller(mac, 'mac', version, sha)).toThrow(/manifest/)
 })
